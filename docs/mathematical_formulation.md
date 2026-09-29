@@ -1,5 +1,6 @@
 # Mathematical Formulation: $3 \times 3$ Feature Matrices & Risk Metrics
-> S/o to my discrete math class for doing their big one and teaching me this notation. 
+
+> S/o to my discrete math class for doing their big one and teaching me this notation.
 
 This document formalizes the mathematical transformations applied to raw time-series observations.
 
@@ -21,6 +22,8 @@ where $\theta_{\text{low}}$ and $\theta_{\text{high}}$ are clinical thresholds d
 ---
 
 ## 2. $3 \times 3$ Transition Count & Stochastic Matrix
+
+# TODO - DEFINE THE $\Delta t$ because it is not captured. So theres no way to accurately get entropy. See the shit I forgot to do below lmao 
 
 For a sequence of discrete states $\mathbf{S} = (S_1, S_2, \dots, S_N)$ within time window $\Delta t$, the unnormalized transition count matrix $\mathbf{C} \in \mathbb{R}^{3 \times 3}$ is computed as:
 
