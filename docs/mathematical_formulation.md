@@ -1,4 +1,5 @@
 # Mathematical Formulation: $3 \times 3$ Feature Matrices & Risk Metrics
+> S/o to my discrete math class for doing their big one and teaching me this notation. 
 
 This document formalizes the mathematical transformations applied to raw time-series observations.
 
