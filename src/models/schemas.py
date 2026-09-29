@@ -126,7 +126,8 @@ class TransitionMatrix3x3(BaseModel):
         description="3x3 feature/transition matrix [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]]",
     )
 
-    def validate_shape(self) -> bool:
+    # Updated the value to be a private class variable. This should be included in the instatiation of the object instance and not ran as a method...
+    def _validate_shape(self) -> bool:
         """Check if matrix strictly conforms to 3x3 array layout."""
         if len(self.matrix) != 3:
             return False

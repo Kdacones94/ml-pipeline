@@ -22,6 +22,7 @@ setup(
         "openpyxl>=3.1.3",
         "ipykernel>=6.29.2",
         "jupyter>=1.0.0",
+        "setuptools-8.0.0",
     ],
     entry_points={
         "console_scripts": [
