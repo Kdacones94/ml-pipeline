@@ -23,11 +23,13 @@ mind_bender_machine_learning/
 ## Quick Start
 
 1. Install package in editable mode:
+
    ```bash
    pip install -e .
    ```
 
 2. Run the full end-to-end pipeline:
+
    ```bash
    python -m src.pipeline --db-url "sqlite:///clinical_star_schema.db" --generate-synthetic
    ```
