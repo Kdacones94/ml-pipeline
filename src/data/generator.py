@@ -3,33 +3,18 @@ from datetime import datetime, timedelta
 from typing import List
 from src.models.schemas import ObservationRecordDTO
 
+
 class SyntheticClinicalGenerator:
-    """Generates synthetic longitudinal clinical vitals and lab observations."""
+    """Generates synthetic longitudinal clinical vitals and lab observations.
 
-    LOINC_CODES = {
-        "heart_rate": ("8867-4", "bpm", 60.0, 120.0),
-        "systolic_bp": ("8480-6", "mmHg", 90.0, 160.0),
-        "lactate": ("2524-7", "mmol/L", 0.5, 4.5),
-        "white_blood_cell": ("6690-2", "k/uL", 4.0, 15.0),
-    }
+    This class is going to utilize the yaml versions of the schemas to create the dataset.
 
-    def generate_patient_records(self, patient_id: int, encounter_id: int, count: int = 20) -> List[ObservationRecordDTO]:
-        records = []
-        base_time = datetime.utcnow() - timedelta(hours=count)
-        
-        for i in range(count):
-            obs_name = random.choice(list(self.LOINC_CODES.keys()))
-            code, unit, min_v, max_v = self.LOINC_CODES[obs_name]
-            val = round(random.uniform(min_v, max_v), 2)
-            
-            records.append(
-                ObservationRecordDTO(
-                    patient_id=patient_id,
-                    encounter_id=encounter_id,
-                    code=code,
-                    value=val,
-                    unit=unit,
-                    timestamp=base_time + timedelta(hours=i)
-                )
-            )
-        return records
+    # TODO - Create the yaml versions of the basic schemas
+
+        - Going to have to make sure that I can figure out how to generate the data using functions, I can probably create a separate yaml file that outlines what a function is and then nested with in that I can define the individual functions that I will call to make sure that I can operate on the dataset.
+
+        - Create the necessary scripts that will run to keep the versioning of the database schema, the dataset, and the model updated.
+
+    """
+
+    pass

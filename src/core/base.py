@@ -21,3 +21,4 @@ class BaseFeatureBuilder(ABC):
     @abstractmethod
     def build_features(self, raw_data: Any) -> Any:
         pass
+

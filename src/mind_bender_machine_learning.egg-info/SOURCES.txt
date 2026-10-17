@@ -20,3 +20,5 @@ src/models/schemas.py
 src/models/trainer.py
 src/state/__init__.py
 src/state/cohort_machine.py
+src/pipeline/__init__.py
+src/pipeline/pipeline.py
