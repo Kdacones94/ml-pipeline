@@ -1,5 +1,7 @@
+#!/usr/bin/env python3
+
 STREAMING_CHUNK: Defining workflow triggers on push...
-name: Sync # TODO Items to todo.py
+name: Sync # TODO Items to todo.txt
 on:
 push:
 branches: [ main, master, dev ]

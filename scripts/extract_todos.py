@@ -1,3 +1,6 @@
+#!/usr/bin/env python3
+
+
 import os
 import re
 from pathlib import Path
@@ -16,8 +19,8 @@ IGNORED_DIRS = {
     "build",
 }
 
-IGNORED_FILES = {"todo.py", "extract_todos.py"}
-TODO_FILE_PATH = "todo.py"
+IGNORED_FILES = {"todo.txt", "extract_todos.py"}
+TODO_FILE_PATH = "todo.txt"
 
 # Regular expression to match '# TODO' comments (case-insensitive)
 TODO_PATTERN = re.compile(r"#\s*TODO[:\s]?(.*)", re.IGNORECASE)
@@ -65,9 +68,13 @@ def scan_files_for_todos(root_dir: str = ".") -> list:
                             todo_text = match.group(1).strip()
                             if not todo_text:
                                 todo_text = "No description provided"
-                            
-                            entry_formatted = f"# [{rel_path}:{line_number}] {todo_text}"
-                            found_todos.append((rel_path, line_number, todo_text, entry_formatted))
+
+                            entry_formatted = (
+                                f"# [{rel_path}:{line_number}] {todo_text}"
+                            )
+                            found_todos.append(
+                                (rel_path, line_number, todo_text, entry_formatted)
+                            )
             except Exception:
                 # Skip binary files or unreadable files gracefully
                 continue
@@ -100,7 +107,7 @@ def update_todo_file(found_todos: list, todo_file_path: str = TODO_FILE_PATH):
         content = f.read()
 
     lines = content.splitlines()
-    
+
     # Locate where TODO_LIST array is defined or append at bottom
     list_end_idx = -1
     for idx, line in enumerate(lines):
@@ -109,7 +116,9 @@ def update_todo_file(found_todos: list, todo_file_path: str = TODO_FILE_PATH):
 
     new_lines = []
     for rel_path, line_num, todo_text, entry_formatted in new_entries:
-        dict_entry = f'    {{"file": "{rel_path}", "line": {line_num}, "task": "{todo_text}"}},'
+        dict_entry = (
+            f'    {{"file": "{rel_path}", "line": {line_num}, "task": "{todo_text}"}},'
+        )
         new_lines.append(f"    # TODO [{rel_path}:{line_num}]")
         new_lines.append(dict_entry)
         print(f"➕ Added new TODO: {entry_formatted}")
