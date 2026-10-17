@@ -1,650 +1,778 @@
-==============================================================================
-Longitudinal Clinical Star Schema - Data Generation Schema
-==============================================================================
-Schema specification for generating synthetic longitudinal clinical trial data.
-Integrates Dimensions, Facts, and Behavioral Flow tables.
-==============================================================================
 version: "2.0"
-seed: 42
+# Longitudinal Clinical Star Schema Data Generation Configuration
+# ==============================================================================# Longitudinal Clinical Star Schema - Data Generation Schema# ==============================================================================# Schema specification for generating synthetic longitudinal clinical trial data.# Integrates Dimensions, Facts, and Behavioral Flow tables.# ==============================================================================
+seed: 10000
 tables:
-============================================================================
-1. DIMENSION TABLES
-============================================================================
-￼ table: "dim_behavioral_archetypes"
-description: "Standardized cohort profiles categorizing latent baseline trait combinations."
-rows: 10
-columns:
-￼ name: "archetype_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 10
-￼ name: "archetype_name"
-type: "VARCHAR(50)"
-unique: true
-nullable: false
-generator: "random_choice"
-choices:
-￼ "High-Drive / Low-Flexibility"
-￼ "High-Drive / High-Flexibility"
-￼ "Low-Drive / High-Flexibility"
-￼ "Balanced Adaptability"
-￼ "High-Stress / Reactive"
-￼ "Low-Resilience / Vulnerable"
-￼ "Moderate-Drive / Stable"
-￼ "Overcommitter / High-Risk"
-￼ "Rigid / Task-Focused"
-￼ "Fluid / Low-Discipline"
-￼ name: "baseline_drive"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "baseline_flexibility"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "description"
-type: "TEXT"
-nullable: true
-generator: "faker.sentence"
-params:
-nb_words: 12
-￼ table: "dim_users"
-description: "Master patient dimension capturing demographic baselines and latent psychological capacity."
-rows: 1000
-columns:
-￼ name: "user_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "name"
-type: "VARCHAR(100)"
-nullable: false
-generator: "faker.name"
-￼ name: "age"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 18
-max: 85
-￼ name: "gender"
-type: "VARCHAR(20)"
-nullable: false
-generator: "random_choice"
-choices: ["Male", "Female", "Non-binary"]
-weights: [0.48, 0.48, 0.04]
-￼ name: "profession"
-type: "VARCHAR(100)"
-nullable: true
-generator: "faker.job"
-￼ name: "archetype_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_behavioral_archetypes.archetype_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 10
-￼ name: "baseline_discipline"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "baseline_flexibility"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "created_at"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-￼ table: "dim_concept_dictionary"
-description: "Master vocabulary mapping local metrics to standardized LOINC/SNOMED terminology and scale bounds."
-rows: 8
-columns:
-￼ name: "concept_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 100
-￼ name: "concept_code"
-type: "VARCHAR(50)"
-unique: true
-nullable: false
-generator: "random_choice"
-choices:
-￼ "LOINC:8867-4"
-￼ "SNOMED:225018002"
-￼ "LOINC:72133-2"
-￼ "LOINC:72109-2"
-￼ "SNOMED:386807006"
-￼ "LOINC:89204-1"
-￼ "SNOMED:286637000"
-￼ "LOINC:69725-0"
-￼ name: "secular_metric_name"
-type: "VARCHAR(50)"
-nullable: false
-generator: "random_choice"
-choices:
-￼ "stress_level"
-￼ "focus_score"
-￼ "radical_acceptance_score"
-￼ "focused_reflection_time"
-￼ "cognitive_flexibility_index"
-￼ "work_hours"
-￼ "screen_time"
-￼ "overtime_hours"
-￼ name: "scale_min"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 0.0
-right_digits: 1
-￼ name: "scale_max"
-type: "FLOAT"
-nullable: false
-generator: "random_choice"
-choices: [100.0, 120.0, 18.0, 16.0, 8.0]
-￼ name: "clinical_definition"
-type: "TEXT"
-nullable: false
-generator: "faker.sentence"
-params:
-nb_words: 10
-============================================================================
-2. FACT TABLES
-============================================================================
-￼ table: "fact_encounters_daily"
-description: "Daily transactional log recording operational workplace and screen behavior."
-rows: 90000
-columns:
-￼ name: "encounter_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "date"
-type: "DATE"
-nullable: false
-generator: "faker.date_between"
-params:
-start_date: "-90d"
-end_date: "today"
-￼ name: "work_hours"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 16.0
-right_digits: 2
-￼ name: "screen_time"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 18.0
-right_digits: 2
-￼ name: "overtime_hours"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 8.0
-right_digits: 2
-￼ table: "fact_observations_mental"
-description: "High-frequency daily mental state observations generated via continuous random walks."
-rows: 90000
-columns:
-￼ name: "observation_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "encounter_id"
-type: "INTEGER"
-nullable: false
-unique: true
-foreign_key: "fact_encounters_daily.encounter_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "stress_level"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "focus_score"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "radical_acceptance_score"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ name: "focused_reflection_time"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 120.0
-right_digits: 2
-￼ name: "cognitive_flexibility_index"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 100.0
-right_digits: 2
-￼ table: "fact_state_transitions"
-description: "Sparse Markov flow table capturing transitions between clinical severity states."
-rows: 5000
-columns:
-￼ name: "transition_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 5000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "encounter_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "fact_encounters_daily.encounter_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "previous_state"
-type: "VARCHAR(20)"
-nullable: false
-generator: "random_choice"
-choices: ["STABLE", "AT_RISK", "CRITICAL"]
-￼ name: "new_state"
-type: "VARCHAR(20)"
-nullable: false
-generator: "random_choice"
-choices: ["STABLE", "AT_RISK", "CRITICAL"]
-￼ name: "days_in_previous_state"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 90
-￼ name: "recorded_at"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-￼ table: "fact_clinical_events"
-description: "Log of discrete stochastic events triggered by hazard probabilities."
-rows: 1200
-columns:
-￼ name: "event_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 1200
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "encounter_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "fact_encounters_daily.encounter_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "event_type"
-type: "VARCHAR(50)"
-nullable: false
-generator: "random_choice"
-choices: ["BURNOUT_DECOMPENSATION", "ACUTE_ANXIETY_SHOCK"]
-weights: [0.7, 0.3]
-￼ name: "burnout_flag"
-type: "INTEGER"
-nullable: false
-generator: "random_choice"
-choices: [0, 1]
-weights: [0.8, 0.2]
-￼ name: "hazard_ratio"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 1.0
-right_digits: 4
-￼ name: "recorded_at"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-============================================================================
-3. BEHAVIORAL FLOW TABLES
-============================================================================
-￼ table: "flow_item_responses"
-description: "Granular, item-level survey response log capturing micro-interactions, latency, and skips."
-rows: 250000
-columns:
-￼ name: "item_response_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 250000
-￼ name: "survey_instance_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "flow_survey_cdc_audit.survey_instance_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 15000
-￼ name: "encounter_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "fact_encounters_daily.encounter_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "question_id"
-type: "VARCHAR(50)"
-nullable: false
-generator: "random_choice"
-choices: ["PHQ9_Q1", "PHQ9_Q2", "PHQ9_Q3", "GAD7_Q1", "GAD7_Q2", "GAD7_Q3", "GAD7_Q4"]
-￼ name: "question_presented_dttm"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-￼ name: "response_submitted_dttm"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-￼ name: "response_latency_seconds"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 180
-￼ name: "raw_response_value"
-type: "VARCHAR(100)"
-nullable: true
-generator: "random_choice"
-choices: ["0 - Not at all", "1 - Several days", "2 - More than half the days", "3 - Nearly every day"]
-￼ name: "normalized_response_score"
-type: "FLOAT"
-nullable: true
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 3.0
-right_digits: 1
-￼ name: "is_skipped_flag"
-type: "INTEGER"
-nullable: false
-generator: "random_choice"
-choices: [0, 1]
-weights: [0.95, 0.05]
-￼ table: "flow_daily_clinical_scores"
-description: "Longitudinal daily score ledger capturing calculated clinical assessment scores."
-rows: 90000
-columns:
-￼ name: "daily_score_flow_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "encounter_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "fact_encounters_daily.encounter_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 90000
-￼ name: "questionnaire_code"
-type: "VARCHAR(50)"
-nullable: false
-generator: "random_choice"
-choices: ["PHQ9", "GAD7", "ADHERENCE_INDEX"]
-￼ name: "assessment_date"
-type: "DATE"
-nullable: false
-generator: "faker.date_between"
-params:
-start_date: "-90d"
-end_date: "today"
-￼ name: "completion_sequence_num"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 90
-￼ name: "total_raw_score"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: 0.0
-max_value: 27.0
-right_digits: 1
-￼ name: "clinical_severity_tier"
-type: "VARCHAR(30)"
-nullable: false
-generator: "random_choice"
-choices: ["Minimal", "Mild", "Moderate", "Severe"]
-￼ name: "delta_from_baseline_score"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: -15.0
-max_value: 15.0
-right_digits: 2
-￼ name: "delta_from_prior_day_score"
-type: "FLOAT"
-nullable: false
-generator: "faker.pyfloat"
-params:
-min_value: -5.0
-max_value: 5.0
-right_digits: 2
-￼ name: "is_complete_assessment_flag"
-type: "INTEGER"
-nullable: false
-generator: "random_choice"
-choices: [0, 1]
-weights: [0.08, 0.92]
-￼ name: "missing_item_count"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 0
-max: 3
-￼ table: "flow_survey_cdc_audit"
-description: "Change-Data-Capture (CDC) log capturing survey lifecycle state updates."
-rows: 15000
-columns:
-￼ name: "cdc_audit_id"
-type: "INTEGER"
-primary_key: true
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 15000
-￼ name: "survey_instance_id"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 15000
-￼ name: "user_id"
-type: "INTEGER"
-nullable: false
-foreign_key: "dim_users.user_id"
-generator: "faker.pyint"
-params:
-min: 1
-max: 1000
-￼ name: "questionnaire_code"
-type: "VARCHAR(50)"
-nullable: false
-generator: "random_choice"
-choices: ["PHQ9", "GAD7", "ADHERENCE_INDEX"]
-￼ name: "cdc_operation_type"
-type: "VARCHAR(10)"
-nullable: false
-generator: "random_choice"
-choices: ["INSERT", "UPDATE", "DELETE"]
-weights: [0.7, 0.25, 0.05]
-￼ name: "cdc_commit_timestamp"
-type: "DATETIME"
-nullable: false
-generator: "faker.date_time_this_year"
-￼ name: "record_version"
-type: "INTEGER"
-nullable: false
-generator: "faker.pyint"
-params:
-min: 1
-max: 5
-￼ name: "assigned_date"
-type: "DATE"
-nullable: false
-generator: "faker.date_between"
-params:
-start_date: "-90d"
-end_date: "today"
-￼ name: "scheduled_completion_date"
-type: "DATE"
-nullable: false
-generator: "faker.date_between"
-params:
-start_date: "-90d"
-end_date: "today"
-￼ name: "actual_completion_dttm"
-type: "DATETIME"
-nullable: true
-generator: "faker.date_time_this_year"
-￼ name: "completion_status"
-type: "VARCHAR(30)"
-nullable: false
-generator: "random_choice"
-choices: ["Assigned", "In-Progress", "Completed", "Partially_Completed", "Expired"]
-￼ name: "device_type_category"
-type: "VARCHAR(30)"
-nullable: false
-generator: "random_choice"
-choices: ["Mobile_App", "Web_Portal", "Clinical_Tablet"]
-weights: [0.6, 0.3, 0.1]
+  # ============================================================================
+  # 1. DIMENSION TABLES
+  # ============================================================================
+  - table: "dim_behavioral_archetypes"
+    description: "Standardized cohort profiles categorizing latent baseline trait combinations."
+    rows: 10
+    columns:
+      - name: "archetype_id"
+        type: "INTEGER"
+
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 10
+
+      - name: "archetype_name"
+        type: "VARCHAR(50)"
+        unique: true
+        nullable: false
+        generator: "random_choice"
+        choices:
+          - "High-Drive / Low-Flexibility"
+          - "High-Drive / High-Flexibility"
+          - "Low-Drive / High-Flexibility"
+          - "Balanced Adaptability"
+          - "High-Stress / Reactive"
+          - "Low-Resilience / Vulnerable"
+
+          - "Moderate-Drive / Stable"
+          - "Overcommitter / High-Risk"
+          - "Rigid / Task-Focused"
+          - "Fluid / Low-Discipline"
+
+      - name: "baseline_drive"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "baseline_flexibility"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "description"
+        type: "TEXT"
+        nullable: true
+        generator: "faker.sentence"
+        params:
+          nb_words: 12
+
+  - table: "dim_users"
+    description: "Master patient dimension capturing demographic baselines and latent psychological capacity."
+    rows: 1000
+    columns:
+      - name: "user_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "name"
+        type: "VARCHAR(100)"
+        nullable: false
+        generator: "faker.name"
+
+      - name: "age"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 18
+          max: 85
+
+      - name: "gender"
+
+        type: "VARCHAR(20)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["Male", "Female", "Non-binary"]
+        weights: [0.48, 0.48, 0.04]
+
+      - name: "profession"
+        type: "VARCHAR(100)"
+        nullable: true
+        generator: "faker.job"
+
+      - name: "archetype_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_behavioral_archetypes.archetype_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 10
+
+      - name: "baseline_discipline"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "baseline_flexibility"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "created_at"
+
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+  - table: "dim_concept_dictionary"
+    description: "Master vocabulary mapping local metrics to standardized LOINC/SNOMED terminology and scale bounds."
+    rows: 8
+    columns:
+      - name: "concept_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 100
+
+      - name: "concept_code"
+        type: "VARCHAR(50)"
+
+        unique: true
+        nullable: false
+        generator: "random_choice"
+        choices:
+          - "LOINC:8867-4"
+          - "SNOMED:225018002"
+          - "LOINC:72133-2"
+          - "LOINC:72109-2"
+          - "SNOMED:386807006"
+          - "LOINC:89204-1"
+          - "SNOMED:286637000"
+          - "LOINC:69725-0"
+
+      - name: "secular_metric_name"
+        type: "VARCHAR(50)"
+        nullable: false
+        generator: "random_choice"
+        choices:
+          - "stress_level"
+
+          - "focus_score"
+          - "radical_acceptance_score"
+          - "focused_reflection_time"
+          - "cognitive_flexibility_index"
+          - "work_hours"
+          - "screen_time"
+          - "overtime_hours"
+
+      - name: "scale_min"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 0.0
+          right_digits: 1
+
+      - name: "scale_max"
+        type: "FLOAT"
+
+        nullable: false
+        generator: "random_choice"
+        choices: [100.0, 120.0, 18.0, 16.0, 8.0]
+
+      - name: "clinical_definition"
+        type: "TEXT"
+        nullable: false
+        generator: "faker.sentence"
+        params:
+          nb_words: 10
+
+  # ============================================================================
+  # 2. FACT TABLES
+  # ============================================================================
+  - table: "fact_encounters_daily"
+    description: "Daily transactional log recording operational workplace and screen behavior."
+    rows: 90000
+    columns:
+      - name: "encounter_id"
+
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "date"
+        type: "DATE"
+
+        nullable: false
+        generator: "faker.date_between"
+        params:
+          start_date: "-90d"
+          end_date: "today"
+
+      - name: "work_hours"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 16.0
+          right_digits: 2
+
+      - name: "screen_time"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+
+        params:
+          min_value: 0.0
+          max_value: 18.0
+          right_digits: 2
+
+      - name: "overtime_hours"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 8.0
+          right_digits: 2
+
+  - table: "fact_observations_mental"
+    description: "High-frequency daily mental state observations generated via continuous random walks."
+    rows: 90000
+    columns:
+      - name: "observation_id"
+
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "encounter_id"
+        type: "INTEGER"
+        nullable: false
+        unique: true
+        foreign_key: "fact_encounters_daily.encounter_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "user_id"
+
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "stress_level"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "focus_score"
+        type: "FLOAT"
+
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "radical_acceptance_score"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+      - name: "focused_reflection_time"
+        type: "FLOAT"
+        nullable: false
+
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 120.0
+          right_digits: 2
+
+      - name: "cognitive_flexibility_index"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 100.0
+          right_digits: 2
+
+  - table: "fact_state_transitions"
+    description: "Sparse Markov flow table capturing transitions between clinical severity states."
+    rows: 5000
+    columns:
+      - name: "transition_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 5000
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "encounter_id"
+
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "fact_encounters_daily.encounter_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "previous_state"
+        type: "VARCHAR(20)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["STABLE", "AT_RISK", "CRITICAL"]
+
+      - name: "new_state"
+        type: "VARCHAR(20)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["STABLE", "AT_RISK", "CRITICAL"]
+
+      - name: "days_in_previous_state"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90
+
+      - name: "recorded_at"
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+  - table: "fact_clinical_events"
+    description: "Log of discrete stochastic events triggered by hazard probabilities."
+    rows: 1200
+    columns:
+      - name: "event_id"
+        type: "INTEGER"
+
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1200
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "encounter_id"
+        type: "INTEGER"
+        nullable: false
+
+        foreign_key: "fact_encounters_daily.encounter_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "event_type"
+        type: "VARCHAR(50)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["BURNOUT_DECOMPENSATION", "ACUTE_ANXIETY_SHOCK"]
+        weights: [0.7, 0.3]
+
+      - name: "burnout_flag"
+        type: "INTEGER"
+        nullable: false
+        generator: "random_choice"
+        choices: [0, 1]
+        weights: [0.8, 0.2]
+
+      - name: "hazard_ratio"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 1.0
+          right_digits: 4
+
+      - name: "recorded_at"
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+  # ============================================================================
+  # 3. BEHAVIORAL FLOW TABLES
+  # ============================================================================
+  - table: "flow_item_responses"
+    description: "Granular, item-level survey response log capturing micro-interactions, latency, and skips."
+
+    rows: 250000
+    columns:
+      - name: "item_response_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 250000
+
+      - name: "survey_instance_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "flow_survey_cdc_audit.survey_instance_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 15000
+
+      - name: "encounter_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "fact_encounters_daily.encounter_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "question_id"
+
+        type: "VARCHAR(50)"
+        nullable: false
+        generator: "random_choice"
+        choices:
+          [
+            "PHQ9_Q1",
+            "PHQ9_Q2",
+            "PHQ9_Q3",
+            "GAD7_Q1",
+            "GAD7_Q2",
+            "GAD7_Q3",
+            "GAD7_Q4",
+          ]
+
+      - name: "question_presented_dttm"
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+      - name: "response_submitted_dttm"
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+      - name: "response_latency_seconds"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+
+        params:
+          min: 1
+          max: 180
+
+      - name: "raw_response_value"
+        type: "VARCHAR(100)"
+        nullable: true
+        generator: "random_choice"
+        choices:
+          - "0 - Not at all"
+          - "1 - Several days"
+          - "2 - More than half the days"
+          - "3 - Nearly every day"
+
+      - name: "normalized_response_score"
+        type: "FLOAT"
+        nullable: true
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 3.0
+          right_digits: 1
+
+      - name: "is_skipped_flag"
+        type: "INTEGER"
+        nullable: false
+        generator: "random_choice"
+        choices: [0, 1]
+        weights: [0.95, 0.05]
+
+  - table: "flow_daily_clinical_scores"
+    description: "Longitudinal daily score ledger capturing calculated clinical assessment scores."
+    rows: 90000
+    columns:
+      - name: "daily_score_flow_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90000
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "encounter_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "fact_encounters_daily.encounter_id"
+        generator: "faker.pyint"
+
+        params:
+          min: 1
+          max: 90000
+
+      - name: "questionnaire_code"
+        type: "VARCHAR(50)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["PHQ9", "GAD7", "ADHERENCE_INDEX"]
+
+      - name: "assessment_date"
+        type: "DATE"
+        nullable: false
+        generator: "faker.date_between"
+        params:
+          start_date: "-90d"
+          end_date: "today"
+
+      - name: "completion_sequence_num"
+
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 90
+
+      - name: "total_raw_score"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: 0.0
+          max_value: 27.0
+          right_digits: 1
+
+      - name: "clinical_severity_tier"
+        type: "VARCHAR(30)"
+        nullable: false
+
+        generator: "random_choice"
+        choices: ["Minimal", "Mild", "Moderate", "Severe"]
+
+      - name: "delta_from_baseline_score"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: -15.0
+          max_value: 15.0
+          right_digits: 2
+
+      - name: "delta_from_prior_day_score"
+        type: "FLOAT"
+        nullable: false
+        generator: "faker.pyfloat"
+        params:
+          min_value: -5.0
+          max_value: 5.0
+
+          right_digits: 2
+
+      - name: "is_complete_assessment_flag"
+        type: "INTEGER"
+        nullable: false
+        generator: "random_choice"
+        choices: [0, 1]
+        weights: [0.08, 0.92]
+
+      - name: "missing_item_count"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 0
+          max: 3
+
+  - table: "flow_survey_cdc_audit"
+    description: "Change-Data-Capture (CDC) log capturing survey lifecycle state updates."
+
+    rows: 15000
+    columns:
+      - name: "cdc_audit_id"
+        type: "INTEGER"
+        primary_key: true
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 15000
+
+      - name: "survey_instance_id"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 15000
+
+      - name: "user_id"
+        type: "INTEGER"
+        nullable: false
+        foreign_key: "dim_users.user_id"
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 1000
+
+      - name: "questionnaire_code"
+        type: "VARCHAR(50)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["PHQ9", "GAD7", "ADHERENCE_INDEX"]
+
+      - name: "cdc_operation_type"
+        type: "VARCHAR(10)"
+        nullable: false
+        generator: "random_choice"
+
+        choices: ["INSERT", "UPDATE", "DELETE"]
+        weights: [0.7, 0.25, 0.05]
+
+      - name: "cdc_commit_timestamp"
+        type: "DATETIME"
+        nullable: false
+        generator: "faker.date_time_this_year"
+
+      - name: "record_version"
+        type: "INTEGER"
+        nullable: false
+        generator: "faker.pyint"
+        params:
+          min: 1
+          max: 5
+
+      - name: "assigned_date"
+        type: "DATE"
+        nullable: false
+
+        generator: "faker.date_between"
+        params:
+          start_date: "-90d"
+          end_date: "today"
+
+      - name: "scheduled_completion_date"
+        type: "DATE"
+        nullable: false
+        generator: "faker.date_between"
+        params:
+          start_date: "-90d"
+          end_date: "today"
+
+      - name: "actual_completion_dttm"
+        type: "DATETIME"
+        nullable: true
+        generator: "faker.date_time_this_year"
+
+      - name: "completion_status"
+
+        type: "VARCHAR(30)"
+        nullable: false
+        generator: "random_choice"
+        choices:
+          [
+            "Assigned",
+            "In-Progress",
+            "Completed",
+            "Partially_Completed",
+            "Expired",
+          ]
+
+      - name: "device_type_category"
+        type: "VARCHAR(30)"
+        nullable: false
+        generator: "random_choice"
+        choices: ["Mobile_App", "Web_Portal", "Clinical_Tablet"]
+        weights: [0.6, 0.3, 0.1]
