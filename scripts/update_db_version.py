@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+
 """
 scripts/update_db_version.py
 Automated Database Schema Versioning & SemVer Incrementor script.
@@ -20,7 +21,7 @@ from sqlalchemy import (
     create_engine,
     select,
     desc,
-    inspect
+    inspect,
 )
 
 metadata = MetaData()
@@ -76,18 +77,22 @@ def get_current_db_version(engine) -> str:
         return "0.0.0"
 
     with engine.connect() as conn:
-        stmt = select(sys_schema_version.c.version_number).order_by(
-            desc(sys_schema_version.c.version_id)
-        ).limit(1)
+        stmt = (
+            select(sys_schema_version.c.version_number)
+            .order_by(desc(sys_schema_version.c.version_id))
+            .limit(1)
+        )
         result = conn.execute(stmt).fetchone()
-        
+
         if result and result[0]:
             clean_ver = result[0].lstrip("v")
             return clean_ver
         return "0.0.0"
 
 
-def determine_next_version(current_ver_str: str, raw_tag: str | None, inc_part: str) -> str:
+def determine_next_version(
+    current_ver_str: str, raw_tag: str | None, inc_part: str
+) -> str:
     """Calculates the target version string using semver validation or incrementing."""
     if raw_tag:
         cleaned_tag = raw_tag.strip().lstrip("v")
@@ -109,14 +114,16 @@ def determine_next_version(current_ver_str: str, raw_tag: str | None, inc_part: 
             next_semver = current_semver.bump_patch()
         return f"v{next_semver}"
     except ValueError:
-        print(f"[Warning] Could not parse DB version '{current_ver_str}'. Defaulting to v1.0.0")
+        print(
+            f"[Warning] Could not parse DB version '{current_ver_str}'. Defaulting to v1.0.0"
+        )
         return "v1.0.0"
 
 
 def update_version_in_db(db_url: str, new_version: str, migration_name: str):
     """Inserts a new record into sys_schema_version table."""
     engine = create_engine(db_url)
-    
+
     # Ensure table exists
     metadata.create_all(engine)
 
@@ -128,7 +135,9 @@ def update_version_in_db(db_url: str, new_version: str, migration_name: str):
         )
         conn.execute(stmt)
 
-    print(f"✅ Successfully updated database '{db_url}' schema version to: {new_version}")
+    print(
+        f"✅ Successfully updated database '{db_url}' schema version to: {new_version}"
+    )
 
 
 def main():
@@ -138,7 +147,9 @@ def main():
     current_version = get_current_db_version(engine)
     print(f"ℹ️ Current Database Version: v{current_version.lstrip('v')}")
 
-    target_version = determine_next_version(current_version, args.tag, args.increment-part)
+    target_version = determine_next_version(
+        current_version, args.tag, args.increment - part
+    )
     print(f"🚀 Updating Database Schema Version to: {target_version}")
 
     update_version_in_db(args.db_url, target_version, args.migration_name)

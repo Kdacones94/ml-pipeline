@@ -1,26 +1,15 @@
 import random
+import sqlalchemy
 import yaml
 from faker import Faker
-from sqlalchemy import (
-    Boolean,
-    Column,
-    DATE,
-    DATETIME,
-    FLOAT,
-    INTEGER,
-    MetaData,
-    String,
-    Table,
-    Text,
-    create_engine,
-)
+from sqlalchemy import *
 
 # Initialize Faker and seed
 fake = Faker()
 
 
 def load_schema(file_path: str) -> dict:
-    with open(file_path, "r", encoding="utf-8") as f:
+    with open("../schema.yaml", "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
@@ -28,21 +17,21 @@ def map_sql_type(type_str: str):
     """Maps YAML SQL data types to SQLAlchemy column types."""
     t = type_str.upper()
     if "INT" in t:
-        return INTEGER()
+        return sqlalchemy.INTEGER()
     elif "FLOAT" in t or "DECIMAL" in t:
-        return FLOAT()
+        return sqlalchemy.FLOAT()
     elif "DATETIME" in t:
-        return DATETIME()
+        return sqlalchemy.DATETIME()
     elif "DATE" in t:
-        return DATE()
+        return sqlalchemy.DATE()
     elif "TEXT" in t:
-        return TEXT()
+        return sqlalchemy.TEXT()
     elif "VARCHAR" in t:
-        return String()
+        return sqlalchemy.String()
     elif "BOOL" in t:
-        return Boolean()
+        return sqlalchemy.Boolean()
     else:
-        return String(255)
+        return sqlalchemy.String(255)
 
 
 def resolve_generator(col_def: dict):
@@ -65,16 +54,23 @@ def resolve_generator(col_def: dict):
         return lambda: fake.word()
 
 
-def generate_synthetic_data(schema_path: str, db_url: str = "sqlite:///clinical_trial.db"):
+def generate_synthetic_data(
+    schema_path: str, db_url: str = "sqlite:///clinical_trial.db"
+):
+    """Generates synthetic data based on the provided YAML schema and populates the database.
+    Args:
+        schema_path (str): _description_
+        db_url (str): _description_. Defaults to "sqlite:///clinical_trial.db".
+    """
     schema = load_schema(schema_path)
-    global_seed = schema.get("seed", 42)
+    global_seed = schema.get("seed", 10000)
 
     # Set random seeds for reproducibility
     random.seed(global_seed)
     Faker.seed(global_seed)
 
-    engine = create_engine(db_url)
-    metadata = MetaData()
+    engine = sqlalchemy.create_engine(db_url)
+    metadata = sqlalchemy.MetaData()
 
     tables_config = schema.get("tables", [])
     sqlalchemy_tables = {}
@@ -91,7 +87,7 @@ def generate_synthetic_data(schema_path: str, db_url: str = "sqlite:///clinical_
             sa_type = map_sql_type(col["type"])
 
             columns.append(
-                Column(
+                sqlalchemy.Column(
                     col_name,
                     sa_type,
                     primary_key=col.get("primary_key", False),
@@ -101,7 +97,7 @@ def generate_synthetic_data(schema_path: str, db_url: str = "sqlite:///clinical_
             )
             column_generators[tbl_name][col_name] = resolve_generator(col)
 
-        sqlalchemy_tables[tbl_name] = Table(tbl_name, metadata, *columns)
+        sqlalchemy_tables[tbl_name] = sqlalchemy.Table(tbl_name, metadata, *columns)
 
     # Step 2: Create all database tables
     metadata.create_all(engine)
@@ -119,7 +115,9 @@ def generate_synthetic_data(schema_path: str, db_url: str = "sqlite:///clinical_
             batch_data = []
 
             for _ in range(num_rows):
-                row_data = {col_name: gen_func() for col_name, gen_func in generators.items()}
+                row_data = {
+                    col_name: gen_func() for col_name, gen_func in generators.items()
+                }
                 batch_data.append(row_data)
 
             # Insert batch in transactions
@@ -130,4 +128,4 @@ def generate_synthetic_data(schema_path: str, db_url: str = "sqlite:///clinical_
 
 
 if __name__ == "__main__":
-    generate_synthetic_data("schema.yaml")
+    generate_synthetic_data("/home/kyle/ml-pipeline/src/data/schemas/schema.yaml")

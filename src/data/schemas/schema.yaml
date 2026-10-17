@@ -1,4 +1,4 @@
-version: "2.0"
+version: "0.1.3"
 # Longitudinal Clinical Star Schema Data Generation Configuration
 # ==============================================================================# Longitudinal Clinical Star Schema - Data Generation Schema# ==============================================================================# Schema specification for generating synthetic longitudinal clinical trial data.# Integrates Dimensions, Facts, and Behavioral Flow tables.# ==============================================================================
 seed: 10000
@@ -12,7 +12,6 @@ tables:
     columns:
       - name: "archetype_id"
         type: "INTEGER"
-
         primary_key: true
         nullable: false
         generator: "faker.pyint"
@@ -32,7 +31,6 @@ tables:
           - "Balanced Adaptability"
           - "High-Stress / Reactive"
           - "Low-Resilience / Vulnerable"
-
           - "Moderate-Drive / Stable"
           - "Overcommitter / High-Risk"
           - "Rigid / Task-Focused"
@@ -131,7 +129,6 @@ tables:
           right_digits: 2
 
       - name: "created_at"
-
         type: "DATETIME"
         nullable: false
         generator: "faker.date_time_this_year"
@@ -171,7 +168,6 @@ tables:
         generator: "random_choice"
         choices:
           - "stress_level"
-
           - "focus_score"
           - "radical_acceptance_score"
           - "focused_reflection_time"
