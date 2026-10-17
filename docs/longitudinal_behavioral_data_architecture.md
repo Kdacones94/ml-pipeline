@@ -10,7 +10,7 @@ Legacy architectures suffer from core deficiencies that compromise analytical va
 
 ### Strategic Advantage of the Star Schema
 
-The refactored Star Schema resolves these limitations by separating centralized Fact tables—specifically fact_encounters_daily and fact_observations_mental—from descriptive Dimensions. This foundational separation enables multi-level cohort analysis and facilitates interoperability within health informatics ecosystems. By centralizing data around event-driven facts, the system distinguishes between the static attributes of a participant (Dimensions) and the high-frequency measurements of their state (Facts). This structural foundation is essential for the standardization of behavioral metrics, unlocking the capability to perform cross-disciplinary analysis within standardized clinical frameworks.
+The refactored Star Schema resolves these limitations by separating centralized Fact tables—specifically fact_encounters_daily and fact_observations_mental—from descriptive Dimensions. This foundational separation enables multi-level cohort analysis and facilitates interoperability within health informatics ecosystems. By centralizing data around event-driven facts, the system distinguishes between the static attributes of a participant (Dimensions) and the high-frequency measurements of their state (Facts). This structural foundation is essential for the standardization of behavioral metrics, unlocking the capability to perform cross-disciplinary analysis within standardized clinical frameworks. 
 
 ## 2. Metric Secularization and Clinical Standardization
 

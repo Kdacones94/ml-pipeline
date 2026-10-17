@@ -133,7 +133,14 @@ class TransitionMatrixDTO:
     """Represents a normalized 3x3 stochastic transition matrix."""
     patient_id: int
     matrix_3x3: tuple[tuple[float, float, float], ...]  # Right-stochastic (Row sum == 1.0)
-    stability_index: float                              # Tr(M) / 3
+    stability_indexncy temporal observations (fact_encounters_daily, fact_observations_mental, fact_state_transitions).
+
+Architectural Domain	Legacy Flat-File Model	Refactored Star Schema Pipeline
+Data Normalization	Pseudo-normalized 1:1 flat tables	Standardized Fact & Dimension tables optimized for cohort analysis
+Temporal Depth	Static cross-sectional snapshots	90-day longitudinal random walks capturing subtle trajectory shifts
+Nomenclature	Subjective / non-standard metrics	Secular clinical definitions (SNOMED/LOINC aligned)
+Target Variable	Deterministic tautology (data leakage)	Stochastic emergent outcomes via probabilistic binomial hazard
+: float                              # Tr(M) / 3
     calculated_at: datetime
 ```
 
@@ -227,13 +234,16 @@ CREATE TABLE sys_orchestration_events (
 ```
 
 ### Intermediary 3: Anomaly & Pseudo-Transition Filter
+
 * **Role:** Guards the Markov state model against noise and invalid statistical inputs.
 * **Filters:**
   1. **Pseudo-Transition Suppression:** Suppresses duplicate transition records where $S_{t} == S_{t+1}$, maintaining strict $O(1)$ matrix sparse transition logs.
   2. **Sudden Velocity Spikes:** Flags unrealistic single-day variance (e.g., stress level jumping from $10.0$ to $99.0$ in 1 second) for human-in-the-loop clinical review.
 
 ### Intermediary 4: Lineage & Provenance Tracker
+
 * **Role:** Tracks whether a clinical event was **Deterministic** (e.g., Latent Balance dropping below 40) or **Stochastic** (e.g., Binomial draw $p = 0.25$ succeeding).
+
 * **Value:** Critical for biostatistical audits, ensuring that ML model training sets do not mix hardcoded target identities with probabilistic outputs.
 
 ---

@@ -30,10 +30,13 @@ Image files
 STREAMING_CHUNK: Adding ml-pipeline specific directories...
 
 ml-pipeline specific directories
-
+non-live/**
+non-live/
 ml-pipeline/docs/images/
 ml-pipeline/docs/non-live/
-
+.old-docs/
+.**
+.old-docs/**
 ml-pipeline/logs/
 ml-pipeline/output/
 ml-pipeline/clinical_and_data_models.py
