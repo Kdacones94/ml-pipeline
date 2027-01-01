@@ -13,10 +13,11 @@ mind_bender_machine_learning/
 │   ├── models/         # SQLModel database star schema and training loop
 │   ├── state/          # Cohort state transition machine
 │   └── pipeline.py     # Main orchestrator pipeline
-├── docs/               # Architecture diagrams, math formulas, schema specs, legacy audits
+├── docs/               # Architecture notes, reports, schema specs, data dictionaries
 ├── data_legacy/        # Sample raw dirty legacy CSV files for ETL benchmarking
 ├── pyproject.toml      # Build metadata
 ├── setup.py            # Package installation setup
+├── setup_project.py    # Legacy project generator script
 └── bootstrap.py        # Repository setup generator script
 ```
 
@@ -39,6 +40,13 @@ mind_bender_machine_learning/
    - `docs/features_and_models.md`: Feature matrix construction and model training docs.
    - `docs/methodology.md`: Clinical cohort transition strategy.
    - `docs/legacy_data_audit.md`: Analysis of legacy unstructured/dirty CSV inputs.
+   - `docs/data_data_review.md`: Legacy dataset overview.
+   - `docs/dataset_critique.md`: Legacy dataset critique.
+   - `docs/data-dictionary.csv`: Field-level data dictionary.
+   - `docs/data-mapping-table.csv`: Legacy-to-current schema mapping.
+   - `docs/sources-index-file.csv`: Source index for related notes.
+   - `docs/full-remediation-report-ml-pipeline.md`: Dependency remediation report.
+   - `docs/impact-analysis-ml-pipeline.md`: Dependency impact analysis.
 
 
 ## Background
