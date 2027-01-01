@@ -1,0 +1,140 @@
+# Data Seeding Workflow
+# Longitudinal Clinical Star Schema — Behavioral Generator
+# Describes the end-to-end process for producing 1,000 users × 90 days
+# of archetype-conditioned stochastic trajectories.
+
+version: "1.0"
+name: behavioral_data_seeding
+description: >
+  Reproducible pipeline that seeds the star schema with continuous
+  mean-reverting observations, latent-balance-driven states,
+  sparse Markov transitions, and binomial clinical events.
+
+parameters:
+  n_users: 1000
+  n_days: 90
+  random_seed: 42
+  start_date: "2026-01-01"
+  theta_low: 40.0
+  theta_high: 60.0
+  hysteresis_delta: 2.0
+  ou_theta: 0.15          # mean-reversion speed
+  ou_sigma: 4.0           # diffusion scale
+
+steps:
+  - id: 01_initialize
+    name: Initialize Database and Archetypes
+    description: Create schema and insert the 10 standardized behavioral archetypes with their baseline drive and flexibility values.
+    outputs:
+      - dim_behavioral_archetypes (10 rows)
+
+  - id: 02_user_loop
+    name: Generate Users
+    description: For each of the n_users, sample an archetype, draw individual baseline_discipline and baseline_flexibility around the archetype means, and insert the user dimension row.
+    inputs:
+      - dim_behavioral_archetypes
+    outputs:
+      - dim_users
+    logic: |
+      for user_id in 1..n_users:
+        archetype = sample(ARCHETYPES)
+        baseline_discipline ~ Normal(archetype.baseline_drive, 5) clipped [0,100]
+        baseline_flexibility ~ Normal(archetype.baseline_flexibility, 5) clipped [0,100]
+        insert dim_users(...)
+
+  - id: 03_daily_trajectory
+    name: Daily Trajectory Generation
+    description: >
+      For each user and each day, advance effort and flexibility with a mean-reverting
+      (Ornstein–Uhlenbeck) step, derive the remaining mental metrics, compute latent balance,
+      assign the clinical state with hysteresis, and write the daily encounter and observation rows.
+    inputs:
+      - dim_users
+    outputs:
+      - fact_encounters_daily
+      - fact_observations_mental
+    logic: |
+      for each user:
+        effort = baseline_discipline
+        flexibility = baseline_flexibility
+        current_state = "REMISSION"
+        days_in_state = 0
+        for day in 1..n_days:
+          effort = OU_step(effort, baseline_discipline, ou_theta, ou_sigma)
+          flexibility = OU_step(flexibility, baseline_flexibility, ou_theta, ou_sigma)
+          focus_score = clip(effort + noise)
+          radical_acceptance_score = clip(flexibility + noise)
+          stress_level = clip(100 - focus_score + noise)
+          focused_reflection_time = clip(radical_acceptance_score * 0.6 + noise)
+          cognitive_flexibility_index = radical_acceptance_score
+          recovery_balance = 100 - abs(focus_score - radical_acceptance_score)
+          work_hours = clip(6 + baseline_discipline/20 + noise)
+          screen_time = clip(Normal(5, 1.5))
+          insert fact_encounters_daily(...)
+          insert fact_observations_mental(..., recovery_balance)
+
+  - id: 04_state_and_events
+    name: State Transitions and Stochastic Events
+    description: >
+      Apply the hysteresis state map. Emit a sparse transition row only when the state
+      actually changes, recording days_in_previous_state. While in RELAPSE_RISK, draw a
+      binomial burnout event with probability max(0, (theta_low - recovery_balance)/100).
+    inputs:
+      - fact_observations_mental (recovery_balance)
+    outputs:
+      - fact_state_transitions
+      - fact_clinical_events
+    logic: |
+      new_state = state_with_hysteresis(recovery_balance, current_state)
+      days_in_state += 1
+      if new_state != current_state:
+        insert fact_state_transitions(previous_state=current_state,
+                                      new_state=new_state,
+                                      days_in_previous_state=days_in_state)
+        current_state = new_state
+        days_in_state = 0
+      if current_state == "RELAPSE_RISK":
+        p = max(0, (theta_low - recovery_balance)/100)
+        if Bernoulli(p) == 1:
+          insert fact_clinical_events(event_type="RELAPSE",
+                                      hazard_ratio=p)
+
+  - id: 05_integrity_validation
+    name: Integrity Validation
+    description: Run the strict post-generation checks required by the research framework.
+    checks:
+      - name: population_counts
+        description: Users and daily rows match the requested parameters
+        expected:
+          dim_users: "{n_users}"
+          fact_encounters_daily: "{n_users * n_days}"
+          fact_observations_mental: "{n_users * n_days}"
+      - name: primary_key_uniqueness
+        description: All primary keys are unique
+      - name: foreign_key_integrity
+        description: Zero orphaned records across fact tables
+      - name: zero_pseudo_transitions
+        description: previous_state != new_state in every fact_state_transitions row
+      - name: scale_bounds
+        description: All continuous scores lie inside their declared [min, max] ranges
+    on_failure: abort and report failing check
+
+outputs:
+  database: behavioral_star_schema.db
+  tables_populated:
+    - dim_behavioral_archetypes
+    - dim_users
+    - fact_encounters_daily
+    - fact_observations_mental
+    - fact_state_transitions
+    - fact_clinical_events
+  reproducibility:
+    seed: "{random_seed}"
+    note: Re-running with the same seed and parameters yields identical data.
+
+notes:
+  - Mean-reverting walks ensure temporal continuity (today depends on yesterday) rather than independent draws.
+  - Hysteresis suppresses rapid state chatter near the 40/60 boundaries.
+  - Transitions are sparse; most days do not produce a row in fact_state_transitions.
+  - Burnout events are stochastic and occur only while the user is in the RELAPSE_RISK state.
+  - The workflow is intentionally limited to the core star schema; optional flow tables (item responses, daily scores, CDC audit) can be added in a later extension.

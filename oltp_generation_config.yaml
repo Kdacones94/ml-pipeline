@@ -1,0 +1,152 @@
+# OLTP Data Generation Configuration
+# Controls volumes, history length, and variation for synthetic healthcare data.
+
+version: "1.1"
+description: >
+  Configuration for generating a standard healthcare OLTP dataset.
+  Explicit controls for patient count, encounter count, observation count,
+  and how far back each patient's data extends.
+
+seed: 42
+
+# ---------------------------------------------------------------------------
+# Core volume and history controls
+# ---------------------------------------------------------------------------
+volumes:
+  n_patients: 100                          # total patients to generate
+  n_providers: 5
+  encounters_per_patient: 4                # number of encounters per patient
+  observations_per_encounter: 3            # vitals / observations recorded at each encounter
+  assessment_probability: 0.70             # probability an encounter includes a recovery assessment
+  life_event_probability: 0.18
+  relapse_event_probability: 0.10
+  mat_medication_probability: 0.35
+
+history:
+  lookback_days: 180                       # how far back the earliest encounter can be
+  encounter_spacing_days: 30               # nominal days between encounters
+  encounter_jitter_days: 12                # random +/- variation around spacing
+  study_start: "2026-01-01"                # reference start; actual dates are offset backward from "now" or this date
+
+# ---------------------------------------------------------------------------
+# Patient demographics
+# ---------------------------------------------------------------------------
+patients:
+  age:
+    distribution: uniform_int
+    min: 18
+    max: 80
+  gender:
+    choices: ["Male", "Female", "Non-binary"]
+    weights: [0.48, 0.48, 0.04]
+  recovery_status:
+    choices: ["REMISSION", "AT_RISK", "RELAPSE_RISK", "ACTIVE_USE"]
+    weights: [0.40, 0.28, 0.18, 0.14]
+  primary_substance:
+    choices: ["Alcohol", "Opioids", "Stimulants", "Cannabis", "Polysubstance"]
+    weights: [0.38, 0.27, 0.15, 0.12, 0.08]
+  archetype:
+    choices: ["Balanced Adaptability", "High-Drive / Low-Flexibility", "Low-Resilience / Vulnerable", "High-Stress / Reactive"]
+    weights: [0.30, 0.25, 0.25, 0.20]
+
+# ---------------------------------------------------------------------------
+# Encounters
+# ---------------------------------------------------------------------------
+encounters:
+  type:
+    choices: ["Outpatient Office Visit", "Outpatient Telehealth", "Outpatient Follow-up", "Psychiatry Outpatient", "Psychiatry Inpatient", "Inpatient Admission", "Inpatient Consult", "Urgent Care"]
+    weights: [0.35, 0.12, 0.10, 0.15, 0.08, 0.08, 0.07, 0.05]
+  status:
+    choices: ["Completed", "Completed", "No-Show", "Cancelled"]
+    weights: [0.80, 0.10, 0.07, 0.03]
+  location:
+    choices: ["Main Clinic", "Satellite Clinic", "Telehealth", "Community Site"]
+
+# ---------------------------------------------------------------------------
+# Observations (vitals and measurements)
+# ---------------------------------------------------------------------------
+observations:
+  systolic_bp:
+    distribution: normal
+    mean: 128
+    std: 14
+    min: 90
+    max: 190
+  diastolic_bp:
+    distribution: normal
+    mean: 78
+    std: 9
+    min: 50
+    max: 120
+  heart_rate:
+    distribution: normal
+    mean: 76
+    std: 11
+    min: 48
+    max: 130
+  weight_kg:
+    distribution: normal
+    mean: 79
+    std: 16
+    min: 45
+    max: 150
+  height_cm:
+    distribution: normal
+    mean: 170
+    std: 10
+    min: 145
+    max: 205
+  temperature_c:
+    distribution: normal
+    mean: 36.7
+    std: 0.4
+    min: 35.5
+    max: 39.5
+
+# ---------------------------------------------------------------------------
+# Assessments
+# ---------------------------------------------------------------------------
+assessments:
+  codes:
+    - code: "BARC-10"
+      score: {distribution: uniform, min: 22, max: 58}
+    - code: "PHQ-9"
+      score: {distribution: uniform, min: 0, max: 27}
+    - code: "GAD-7"
+      score: {distribution: uniform, min: 0, max: 21}
+    - code: "MIRC"
+      score: {distribution: uniform, min: 35, max: 105}
+
+# ---------------------------------------------------------------------------
+# Recovery capital domains
+# ---------------------------------------------------------------------------
+recovery_capital:
+  personal:   {distribution: normal, mean: 16, std: 4.5, min: 4, max: 28}
+  social:     {distribution: normal, mean: 14, std: 4.2, min: 3, max: 28}
+  physical:   {distribution: normal, mean: 15, std: 4.0, min: 4, max: 28}
+  cultural:   {distribution: normal, mean: 15, std: 4.3, min: 4, max: 28}
+
+# ---------------------------------------------------------------------------
+# Events
+# ---------------------------------------------------------------------------
+life_events:
+  types: ["JOB_LOSS", "BEREAVEMENT", "FINANCIAL_SHOCK", "DIVORCE_SEPARATION", "MAJOR_RELOCATION", "LEGAL_ISSUE"]
+  severity: {distribution: uniform_int, min: 1, max: 5}
+  offset_days: {min: 5, max: 160}
+
+relapse_events:
+  substances: ["Alcohol", "Opioids", "Stimulants", "Cannabis", "Other"]
+  severity:
+    choices: ["Mild", "Moderate", "Severe"]
+    weights: [0.55, 0.30, 0.15]
+  offset_days: {min: 10, max: 170}
+
+# ---------------------------------------------------------------------------
+# Medications
+# ---------------------------------------------------------------------------
+medications:
+  mat_options:
+    - {name: "Naltrexone", dose: "50 mg"}
+    - {name: "Buprenorphine/Naloxone", dose: "8 mg/2 mg"}
+    - {name: "Acamprosate", dose: "666 mg"}
+    - {name: "Methadone", dose: "variable"}

@@ -1,0 +1,229 @@
+# Supplementary Tables for OLTP Healthcare Database
+# Strictly 1-N relationships only — no many-to-many junction tables
+# Reference data, workflow definitions, and service catalog
+
+version: "1.2"
+description: >
+  Lookup, workflow, and function tables supporting the core OLTP model.
+  All relationships are one-to-many. No junction tables.
+
+tables:
+  # ---------------------------------------------------------------------------
+  # REFERENCE / LOOKUP TABLES
+  # ---------------------------------------------------------------------------
+  - name: ref_recovery_status
+    description: Controlled list of recovery statuses.
+    primary_key: status_code
+    columns:
+      - name: status_code
+        type: VARCHAR(30)
+        primary_key: true
+      - name: status_name
+        type: VARCHAR(50)
+        nullable: false
+      - name: description
+        type: TEXT
+      - name: is_active
+        type: BOOLEAN
+        default: true
+
+  - name: ref_encounter_type
+    description: Types of clinical or recovery encounters.
+    primary_key: encounter_type_code
+    columns:
+      - name: encounter_type_code
+        type: VARCHAR(40)
+        primary_key: true
+      - name: encounter_type_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: is_billable
+        type: BOOLEAN
+      - name: typical_duration_minutes
+        type: INTEGER
+
+  - name: ref_assessment_code
+    description: Catalog of assessment instruments.
+    primary_key: assessment_code
+    columns:
+      - name: assessment_code
+        type: VARCHAR(30)
+        primary_key: true
+      - name: assessment_name
+        type: VARCHAR(100)
+        nullable: false
+      - name: domain
+        type: VARCHAR(40)
+      - name: item_count
+        type: INTEGER
+      - name: score_min
+        type: FLOAT
+      - name: score_max
+        type: FLOAT
+
+  - name: ref_event_type
+    description: Life-event and clinical-event types.
+    primary_key: event_type_code
+    columns:
+      - name: event_type_code
+        type: VARCHAR(50)
+        primary_key: true
+      - name: event_type_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: category
+        type: VARCHAR(30)
+      - name: default_severity
+        type: INTEGER
+
+  - name: ref_provider_role
+    description: Provider roles.
+    primary_key: role_code
+    columns:
+      - name: role_code
+        type: VARCHAR(40)
+        primary_key: true
+      - name: role_name
+        type: VARCHAR(60)
+        nullable: false
+
+  - name: ref_concept_dictionary
+    description: Shared concept definitions.
+    primary_key: concept_code
+    columns:
+      - name: concept_code
+        type: VARCHAR(40)
+        primary_key: true
+      - name: concept_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: domain
+        type: VARCHAR(40)
+      - name: scale_min
+        type: FLOAT
+      - name: scale_max
+        type: FLOAT
+      - name: unit
+        type: VARCHAR(20)
+
+  - name: service_catalog
+    description: Catalog of healthcare functions and services.
+    primary_key: service_code
+    columns:
+      - name: service_code
+        type: VARCHAR(40)
+        primary_key: true
+      - name: service_name
+        type: VARCHAR(100)
+        nullable: false
+      - name: category
+        type: VARCHAR(40)
+      - name: is_billable
+        type: BOOLEAN
+
+  # ---------------------------------------------------------------------------
+  # WORKFLOW DEFINITION AND EXECUTION (strict 1-N)
+  # ---------------------------------------------------------------------------
+  - name: workflow_definitions
+    description: Named operational workflows.
+    primary_key: workflow_id
+    columns:
+      - name: workflow_id
+        type: INTEGER
+        primary_key: true
+      - name: workflow_code
+        type: VARCHAR(40)
+        unique: true
+        nullable: false
+      - name: workflow_name
+        type: VARCHAR(100)
+        nullable: false
+      - name: description
+        type: TEXT
+      - name: is_active
+        type: BOOLEAN
+        default: true
+
+  - name: workflow_steps
+    description: Ordered steps belonging to one workflow definition (1-N from workflow_definitions).
+    primary_key: step_id
+    columns:
+      - name: step_id
+        type: INTEGER
+        primary_key: true
+      - name: workflow_id
+        type: INTEGER
+        nullable: false
+        foreign_key: workflow_definitions.workflow_id
+      - name: step_sequence
+        type: INTEGER
+        nullable: false
+      - name: step_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: required_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+      - name: expected_duration_minutes
+        type: INTEGER
+
+  - name: workflow_instances
+    description: A specific execution of a workflow for one patient (1-N from patients and from workflow_definitions).
+    primary_key: instance_id
+    columns:
+      - name: instance_id
+        type: INTEGER
+        primary_key: true
+      - name: workflow_id
+        type: INTEGER
+        nullable: false
+        foreign_key: workflow_definitions.workflow_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: started_at
+        type: TIMESTAMP
+        nullable: false
+      - name: completed_at
+        type: TIMESTAMP
+      - name: status
+        type: VARCHAR(20)
+
+  - name: workflow_step_executions
+    description: Completion record for one step of one workflow instance (1-N from workflow_instances).
+    primary_key: execution_id
+    columns:
+      - name: execution_id
+        type: INTEGER
+        primary_key: true
+      - name: instance_id
+        type: INTEGER
+        nullable: false
+        foreign_key: workflow_instances.instance_id
+      - name: step_id
+        type: INTEGER
+        nullable: false
+        foreign_key: workflow_steps.step_id
+      - name: encounter_id
+        type: INTEGER
+        foreign_key: encounters.encounter_id
+      - name: executed_at
+        type: TIMESTAMP
+      - name: status
+        type: VARCHAR(20)
+
+# ---------------------------------------------------------------------------
+# CORE TABLE NOTES (1-N only)
+# ---------------------------------------------------------------------------
+# encounters gains a single service_code FK (one primary service per encounter)
+# No encounter_services junction table.
+#
+# Recommended FK updates on core tables:
+#   patients.current_recovery_status  -> ref_recovery_status.status_code
+#   encounters.encounter_type         -> ref_encounter_type.encounter_type_code
+#   encounters.service_code           -> service_catalog.service_code
+#   assessments.assessment_code       -> ref_assessment_code.assessment_code
+#   life_events.event_type            -> ref_event_type.event_type_code
+#   providers.role                    -> ref_provider_role.role_code
+#   observations.concept_code         -> ref_concept_dictionary.concept_code

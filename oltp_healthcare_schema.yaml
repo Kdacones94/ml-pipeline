@@ -1,0 +1,322 @@
+# OLTP Healthcare Database Schema
+# Substance Use Recovery Operational System
+# Normalized transactional model intended as source for analytical warehouse
+
+version: "1.0"
+description: >
+  Normalized OLTP schema for a substance-use recovery care system.
+  Designed to be extracted into the longitudinal star schema / Clarity-style warehouse.
+
+tables:
+  - name: patients
+    description: Core patient demographics and current recovery status.
+    primary_key: patient_id
+    columns:
+      - name: patient_id
+        type: INTEGER
+        primary_key: true
+      - name: first_name
+        type: VARCHAR(50)
+        nullable: false
+      - name: last_name
+        type: VARCHAR(50)
+        nullable: false
+      - name: date_of_birth
+        type: DATE
+        nullable: false
+      - name: gender
+        type: VARCHAR(20)
+      - name: current_recovery_status
+        type: VARCHAR(30)
+        examples: ["REMISSION", "AT_RISK", "RELAPSE_RISK", "ACTIVE_USE"]
+      - name: primary_substance
+        type: VARCHAR(50)
+      - name: archetype_code
+        type: VARCHAR(30)
+      - name: created_at
+        type: TIMESTAMP
+        nullable: false
+      - name: updated_at
+        type: TIMESTAMP
+
+  - name: providers
+    description: Clinicians, recovery coaches, and peer specialists.
+    primary_key: provider_id
+    columns:
+      - name: provider_id
+        type: INTEGER
+        primary_key: true
+      - name: first_name
+        type: VARCHAR(50)
+      - name: last_name
+        type: VARCHAR(50)
+      - name: role
+        type: VARCHAR(40)
+        examples: ["Physician", "Counselor", "Peer Specialist", "Case Manager"]
+      - name: specialty
+        type: VARCHAR(50)
+
+  - name: encounters
+    description: Individual visits, sessions, or structured daily check-ins.
+    primary_key: encounter_id
+    columns:
+      - name: encounter_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: provider_id
+        type: INTEGER
+        foreign_key: providers.provider_id
+      - name: encounter_datetime
+        type: TIMESTAMP
+        nullable: false
+      - name: encounter_type
+        type: VARCHAR(40)
+        examples: ["Office Visit", "Telehealth", "Daily Check-in", "Group Session"]
+      - name: location
+        type: VARCHAR(100)
+      - name: status
+        type: VARCHAR(20)
+        examples: ["Completed", "Cancelled", "No-Show"]
+
+  - name: assessments
+    description: Header for structured assessments (BARC-10, PHQ-9, custom recovery capital, etc.).
+    primary_key: assessment_id
+    columns:
+      - name: assessment_id
+        type: INTEGER
+        primary_key: true
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: encounters.encounter_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: assessment_code
+        type: VARCHAR(30)
+        examples: ["BARC-10", "MIRC", "PHQ-9", "GAD-7", "CUSTOM_RC"]
+      - name: administered_at
+        type: TIMESTAMP
+        nullable: false
+      - name: total_score
+        type: FLOAT
+
+  - name: assessment_responses
+    description: Item-level responses for assessments.
+    primary_key: response_id
+    columns:
+      - name: response_id
+        type: INTEGER
+        primary_key: true
+      - name: assessment_id
+        type: INTEGER
+        nullable: false
+        foreign_key: assessments.assessment_id
+      - name: item_code
+        type: VARCHAR(40)
+        nullable: false
+      - name: response_value
+        type: VARCHAR(100)
+      - name: response_score
+        type: FLOAT
+
+  - name: recovery_capital_scores
+    description: Domain and total recovery capital scores derived from assessments.
+    primary_key: capital_score_id
+    columns:
+      - name: capital_score_id
+        type: INTEGER
+        primary_key: true
+      - name: assessment_id
+        type: INTEGER
+        nullable: false
+        foreign_key: assessments.assessment_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: personal_capital
+        type: FLOAT
+      - name: social_capital
+        type: FLOAT
+      - name: physical_capital
+        type: FLOAT
+      - name: cultural_capital
+        type: FLOAT
+      - name: total_recovery_capital
+        type: FLOAT
+      - name: scored_at
+        type: TIMESTAMP
+
+  - name: observations
+    description: Point-in-time clinical observations (vitals, self-report metrics, etc.).
+    primary_key: observation_id
+    columns:
+      - name: observation_id
+        type: INTEGER
+        primary_key: true
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: encounters.encounter_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: concept_code
+        type: VARCHAR(40)
+        examples: ["FOCUS_SCORE", "STRESS_LEVEL", "RECOVERY_BALANCE"]
+      - name: value_numeric
+        type: FLOAT
+      - name: value_text
+        type: VARCHAR(100)
+      - name: observed_at
+        type: TIMESTAMP
+        nullable: false
+
+  - name: diagnoses
+    description: Substance-use and co-occurring diagnoses.
+    primary_key: diagnosis_id
+    columns:
+      - name: diagnosis_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: encounter_id
+        type: INTEGER
+        foreign_key: encounters.encounter_id
+      - name: diagnosis_code
+        type: VARCHAR(20)
+      - name: diagnosis_description
+        type: VARCHAR(200)
+      - name: onset_date
+        type: DATE
+      - name: resolution_date
+        type: DATE
+      - name: status
+        type: VARCHAR(20)
+        examples: ["Active", "Resolved", "In Remission"]
+
+  - name: medications
+    description: Medications, including medications for addiction treatment.
+    primary_key: medication_id
+    columns:
+      - name: medication_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: encounter_id
+        type: INTEGER
+        foreign_key: encounters.encounter_id
+      - name: medication_name
+        type: VARCHAR(100)
+      - name: dose
+        type: VARCHAR(50)
+      - name: frequency
+        type: VARCHAR(50)
+      - name: start_date
+        type: DATE
+      - name: end_date
+        type: DATE
+      - name: is_mat
+        type: BOOLEAN
+
+  - name: life_events
+    description: Exogenous life events that may impact recovery.
+    primary_key: life_event_id
+    columns:
+      - name: life_event_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: event_date
+        type: DATE
+        nullable: false
+      - name: event_type
+        type: VARCHAR(50)
+        examples: ["JOB_LOSS", "BEREAVEMENT", "FINANCIAL_SHOCK", "DIVORCE_SEPARATION", "MAJOR_RELOCATION"]
+      - name: severity
+        type: INTEGER
+      - name: notes
+        type: TEXT
+
+  - name: relapse_events
+    description: Documented return-to-use events.
+    primary_key: relapse_event_id
+    columns:
+      - name: relapse_event_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: encounter_id
+        type: INTEGER
+        foreign_key: encounters.encounter_id
+      - name: event_datetime
+        type: TIMESTAMP
+        nullable: false
+      - name: substance
+        type: VARCHAR(50)
+      - name: severity
+        type: VARCHAR(20)
+      - name: self_reported
+        type: BOOLEAN
+
+  - name: care_plans
+    description: Active recovery care plans and goals.
+    primary_key: care_plan_id
+    columns:
+      - name: care_plan_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: created_at
+        type: TIMESTAMP
+      - name: goal_summary
+        type: TEXT
+      - name: status
+        type: VARCHAR(20)
+        examples: ["Active", "Completed", "On Hold"]
+
+# ---------------------------------------------------------------------------
+# CDC tables (created with the database)
+# ---------------------------------------------------------------------------
+  - name: cdc_oltp_change_log
+    description: Row-level change log for core OLTP tables.
+    primary_key: change_id
+    columns:
+      - {name: change_id, type: INTEGER, primary_key: true}
+      - {name: table_name, type: VARCHAR(60), nullable: false}
+      - {name: operation, type: VARCHAR(10), nullable: false}
+      - {name: primary_key_value, type: VARCHAR(100), nullable: false}
+      - {name: changed_at, type: TIMESTAMP, nullable: false}
+      - {name: changed_by, type: VARCHAR(60)}
+      - {name: old_values, type: TEXT}
+      - {name: new_values, type: TEXT}
+
+  - name: cdc_oltp_high_water_mark
+    description: Last processed change_id per table.
+    primary_key: table_name
+    columns:
+      - {name: table_name, type: VARCHAR(60), primary_key: true}
+      - {name: last_change_id, type: INTEGER, nullable: false}
+      - {name: last_extracted_at, type: TIMESTAMP}

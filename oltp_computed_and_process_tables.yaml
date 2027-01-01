@@ -1,0 +1,190 @@
+# Computed Tables, Definition Tables, and Process-Flow Representations
+# All relationships are 1-N or standalone. Schema remains in 3NF.
+# Suitable for SQLite (computed tables refreshed by application or trigger)
+# or for platforms that support materialized views.
+
+version: "1.0"
+description: >
+  Definition tables for calculations and process flows, plus computed
+  summary tables that store derived results without violating 3NF.
+
+tables:
+  # ---------------------------------------------------------------------------
+  # DEFINITION TABLES
+  # ---------------------------------------------------------------------------
+  - name: calculation_definitions
+    description: Stores named formulas and parameters used to derive metrics.
+    primary_key: calculation_id
+    columns:
+      - name: calculation_id
+        type: INTEGER
+        primary_key: true
+      - name: calculation_code
+        type: VARCHAR(40)
+        unique: true
+        nullable: false
+        examples: ["RECOVERY_BALANCE", "TOTAL_CAPITAL", "RELAPSE_HAZARD"]
+      - name: calculation_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: formula_expression
+        type: TEXT
+        description: Human-readable or executable expression
+      - name: description
+        type: TEXT
+      - name: is_active
+        type: BOOLEAN
+        default: true
+
+  - name: process_flow_definitions
+    description: Named process flows (intake, relapse response, weekly review, etc.).
+    primary_key: flow_id
+    columns:
+      - name: flow_id
+        type: INTEGER
+        primary_key: true
+      - name: flow_code
+        type: VARCHAR(40)
+        unique: true
+        nullable: false
+      - name: flow_name
+        type: VARCHAR(100)
+        nullable: false
+      - name: description
+        type: TEXT
+      - name: is_active
+        type: BOOLEAN
+        default: true
+
+  - name: process_flow_steps
+    description: Ordered steps within a process flow (1-N from process_flow_definitions).
+    primary_key: flow_step_id
+    columns:
+      - name: flow_step_id
+        type: INTEGER
+        primary_key: true
+      - name: flow_id
+        type: INTEGER
+        nullable: false
+        foreign_key: process_flow_definitions.flow_id
+      - name: step_sequence
+        type: INTEGER
+        nullable: false
+      - name: step_name
+        type: VARCHAR(80)
+        nullable: false
+      - name: step_type
+        type: VARCHAR(30)
+        examples: ["ASSESSMENT", "SERVICE", "DECISION", "CALCULATION"]
+      - name: related_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+      - name: related_calculation_code
+        type: VARCHAR(40)
+        foreign_key: calculation_definitions.calculation_code
+      - name: next_step_on_success
+        type: INTEGER
+        description: Optional pointer to another flow_step_id in the same flow
+
+  # ---------------------------------------------------------------------------
+  # COMPUTED / MATERIALIZED RESULT TABLES
+  # ---------------------------------------------------------------------------
+  - name: computed_recovery_balance
+    description: >
+      Materialized recovery_balance and capital totals per encounter.
+      Refreshed by application logic or scheduled job. 1-N from encounters.
+    primary_key: computed_id
+    columns:
+      - name: computed_id
+        type: INTEGER
+        primary_key: true
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        unique: true
+        foreign_key: encounters.encounter_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: personal_capital
+        type: FLOAT
+      - name: social_capital
+        type: FLOAT
+      - name: physical_capital
+        type: FLOAT
+      - name: cultural_capital
+        type: FLOAT
+      - name: total_recovery_capital
+        type: FLOAT
+      - name: recovery_balance
+        type: FLOAT
+      - name: calculation_code
+        type: VARCHAR(40)
+        foreign_key: calculation_definitions.calculation_code
+      - name: computed_at
+        type: TIMESTAMP
+        nullable: false
+
+  - name: computed_daily_state
+    description: >
+      Materialized clinical state (REMISSION / AT_RISK / RELAPSE_RISK)
+      derived from recovery_balance. 1-N from encounters.
+    primary_key: state_computed_id
+    columns:
+      - name: state_computed_id
+        type: INTEGER
+        primary_key: true
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        unique: true
+        foreign_key: encounters.encounter_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: recovery_balance
+        type: FLOAT
+      - name: derived_state
+        type: VARCHAR(20)
+        examples: ["REMISSION", "AT_RISK", "RELAPSE_RISK"]
+      - name: computed_at
+        type: TIMESTAMP
+        nullable: false
+
+  - name: patient_recovery_summary
+    description: >
+      Current (latest) recovery summary per patient.
+      One row per patient; refreshed when new assessments or events arrive.
+    primary_key: summary_id
+    columns:
+      - name: summary_id
+        type: INTEGER
+        primary_key: true
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        unique: true
+        foreign_key: patients.patient_id
+      - name: current_total_capital
+        type: FLOAT
+      - name: current_recovery_balance
+        type: FLOAT
+      - name: current_state
+        type: VARCHAR(20)
+      - name: last_assessment_date
+        type: DATE
+      - name: last_relapse_date
+        type: DATE
+      - name: refreshed_at
+        type: TIMESTAMP
+        nullable: false
+
+# Notes
+# - All foreign keys are simple child-to-parent (1-N).
+# - Computed tables store results; they do not contain transitive dependencies.
+# - Process flow steps may optionally reference another step in the same flow
+#   via next_step_on_success; this is an ordinary nullable FK, not a junction.
+# - These tables can be populated by application code, triggers, or
+#   (on platforms that support them) materialized views that write into them.

@@ -1,0 +1,256 @@
+# Clarity-style Longitudinal Clinical Data Warehouse Schema
+# Substance Use Recovery / Relapse Modeling
+# Includes staging, intermediate, dimension, fact, and audit layers
+
+version: "3.0"
+description: >
+  Expanded star schema with Clarity-style intermediate tables.
+  Staging → Intermediate → Dimension / Fact.
+  Supports recovery capital domains, archetype modifiers, and life events.
+
+layers:
+  staging:
+    - name: stg_user_source
+      description: Raw generated or extracted user attributes before cleansing.
+      columns:
+        - source_user_id
+        - age_raw
+        - gender_raw
+        - baseline_discipline_raw
+        - baseline_flexibility_raw
+        - mindfulness_routine_raw
+        - archetype_code_raw
+        - load_timestamp
+
+    - name: stg_daily_source
+      description: Raw daily observation and encounter rows.
+      columns:
+        - source_encounter_id
+        - source_user_id
+        - encounter_date_raw
+        - work_hours_raw
+        - screen_time_raw
+        - stress_level_raw
+        - focus_score_raw
+        - radical_acceptance_score_raw
+        - focused_reflection_time_raw
+        - cognitive_flexibility_index_raw
+        - personal_capital_raw
+        - social_capital_raw
+        - physical_capital_raw
+        - cultural_capital_raw
+        - load_timestamp
+
+    - name: stg_event_source
+      description: Raw life events and relapse indicators.
+      columns:
+        - source_event_id
+        - source_user_id
+        - event_date_raw
+        - event_type_raw
+        - base_impact_raw
+        - load_timestamp
+
+  intermediate:
+    - name: int_users_cleansed
+      description: Typed, validated, and surrogate-keyed user records ready for dimension load.
+      columns:
+        - user_sk
+        - source_user_id
+        - age
+        - gender
+        - baseline_discipline
+        - baseline_flexibility
+        - mindfulness_routine
+        - archetype_id
+        - effective_start_date
+        - effective_end_date
+        - is_current
+        - dq_status
+
+    - name: int_daily_cleansed
+      description: Typed daily metrics with recovery_balance and capital total computed.
+      columns:
+        - encounter_sk
+        - user_sk
+        - encounter_date
+        - work_hours
+        - screen_time
+        - stress_level
+        - focus_score
+        - radical_acceptance_score
+        - focused_reflection_time
+        - cognitive_flexibility_index
+        - personal_capital
+        - social_capital
+        - physical_capital
+        - cultural_capital
+        - total_recovery_capital
+        - recovery_balance
+        - state_derived
+        - dq_status
+
+    - name: int_events_cleansed
+      description: Validated life events and relapse flags with archetype-adjusted impact.
+      columns:
+        - event_sk
+        - user_sk
+        - encounter_sk
+        - event_date
+        - event_type
+        - base_impact
+        - adjusted_impact
+        - is_relapse_flag
+        - dq_status
+
+    - name: int_state_sequence
+      description: Ordered daily state sequence used to detect transitions and days_in_previous_state.
+      columns:
+        - user_sk
+        - encounter_sk
+        - encounter_date
+        - state
+        - prev_state
+        - days_in_previous_state
+        - is_transition
+
+  dimensions:
+    - name: dim_behavioral_archetypes
+      description: Archetype profiles including vulnerability modifiers.
+      primary_key: archetype_id
+      columns:
+        - archetype_id
+        - archetype_name
+        - baseline_drive
+        - baseline_flexibility
+        - hazard_multiplier
+        - shock_sensitivity
+        - recovery_rate
+        - critical_bias
+        - description
+
+    - name: dim_users
+      description: User dimension (SCD Type 2 ready).
+      primary_key: user_sk
+      columns:
+        - user_sk
+        - user_id
+        - age
+        - gender
+        - baseline_discipline
+        - baseline_flexibility
+        - mindfulness_routine
+        - archetype_id
+        - effective_start_date
+        - effective_end_date
+        - is_current
+
+    - name: dim_concept_dictionary
+      description: Metric and capital domain definitions with scale bounds.
+      primary_key: concept_id
+      columns:
+        - concept_id
+        - concept_code
+        - secular_metric_name
+        - domain
+        - scale_min
+        - scale_max
+        - clinical_definition
+
+    - name: dim_date
+      description: Standard date dimension for encounter and event dates.
+      primary_key: date_sk
+      columns:
+        - date_sk
+        - full_date
+        - day_of_week
+        - week_of_year
+        - month
+        - quarter
+        - year
+        - is_weekend
+
+  facts:
+    - name: fact_encounters_daily
+      description: Daily encounter grain.
+      primary_key: encounter_sk
+      columns:
+        - encounter_sk
+        - user_sk
+        - date_sk
+        - work_hours
+        - screen_time
+        - overtime_hours
+
+    - name: fact_observations_mental
+      description: Daily mental and recovery-capital observations.
+      primary_key: observation_sk
+      columns:
+        - observation_sk
+        - encounter_sk
+        - user_sk
+        - stress_level
+        - focus_score
+        - radical_acceptance_score
+        - focused_reflection_time
+        - cognitive_flexibility_index
+        - personal_capital
+        - social_capital
+        - physical_capital
+        - cultural_capital
+        - total_recovery_capital
+        - recovery_balance
+
+    - name: fact_state_transitions
+      description: Sparse transitions only (previous_state ≠ new_state).
+      primary_key: transition_sk
+      columns:
+        - transition_sk
+        - user_sk
+        - encounter_sk
+        - previous_state
+        - new_state
+        - days_in_previous_state
+
+    - name: fact_clinical_events
+      description: Relapse events and exogenous life events.
+      primary_key: event_sk
+      columns:
+        - event_sk
+        - user_sk
+        - encounter_sk
+        - event_type
+        - is_relapse_flag
+        - hazard_ratio
+        - adjusted_impact
+        - resilience_delta
+
+  audit:
+    - name: audit_load_control
+      description: Load metadata and row-count reconciliation.
+      columns:
+        - load_id
+        - table_name
+        - load_start
+        - load_end
+        - rows_inserted
+        - rows_rejected
+        - status
+
+    - name: audit_dq_rejects
+      description: Rows that failed data-quality rules.
+      columns:
+        - reject_id
+        - source_table
+        - source_key
+        - rule_failed
+        - raw_payload
+        - rejected_at
+
+integrity_rules:
+  - primary_key_uniqueness: true
+  - foreign_key_integrity: true
+  - zero_pseudo_transitions: true
+  - scale_bounds_enforced: true
+  - staging_to_intermediate_row_reconciliation: true
+  - intermediate_to_fact_row_reconciliation: true

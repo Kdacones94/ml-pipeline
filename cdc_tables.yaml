@@ -1,0 +1,122 @@
+# Basic CDC (Change Data Capture) Tables
+# For both OLTP (operational) and OLAP (warehouse) schemas
+# Tracks inserts, updates, and deletes on key entities
+
+version: "1.0"
+description: >
+  Lightweight CDC structures. OLTP side records row-level changes.
+  OLAP side records extract/load batches and source-change metadata
+  so the warehouse can detect what has changed since the last load.
+
+# ---------------------------------------------------------------------------
+# OLTP CDC
+# ---------------------------------------------------------------------------
+oltp_cdc:
+  - name: cdc_oltp_change_log
+    description: >
+      Row-level change log for core OLTP tables.
+      One row per insert/update/delete.
+    primary_key: change_id
+    columns:
+      - name: change_id
+        type: INTEGER
+        primary_key: true
+      - name: table_name
+        type: VARCHAR(60)
+        nullable: false
+      - name: operation
+        type: VARCHAR(10)
+        nullable: false
+        examples: ["INSERT", "UPDATE", "DELETE"]
+      - name: primary_key_value
+        type: VARCHAR(100)
+        nullable: false
+      - name: changed_at
+        type: TIMESTAMP
+        nullable: false
+      - name: changed_by
+        type: VARCHAR(60)
+      - name: old_values
+        type: TEXT
+        description: JSON snapshot before change (nullable on INSERT)
+      - name: new_values
+        type: TEXT
+        description: JSON snapshot after change (nullable on DELETE)
+
+  - name: cdc_oltp_high_water_mark
+    description: Last processed change_id per table for downstream extractors.
+    primary_key: table_name
+    columns:
+      - name: table_name
+        type: VARCHAR(60)
+        primary_key: true
+      - name: last_change_id
+        type: INTEGER
+        nullable: false
+      - name: last_extracted_at
+        type: TIMESTAMP
+
+# ---------------------------------------------------------------------------
+# OLAP / Warehouse CDC
+# ---------------------------------------------------------------------------
+olap_cdc:
+  - name: cdc_warehouse_load_batch
+    description: One row per warehouse load or incremental extract batch.
+    primary_key: batch_id
+    columns:
+      - name: batch_id
+        type: INTEGER
+        primary_key: true
+      - name: source_system
+        type: VARCHAR(40)
+        nullable: false
+        default: "OLTP"
+      - name: load_started_at
+        type: TIMESTAMP
+        nullable: false
+      - name: load_completed_at
+        type: TIMESTAMP
+      - name: status
+        type: VARCHAR(20)
+        examples: ["Running", "Succeeded", "Failed"]
+      - name: rows_extracted
+        type: INTEGER
+      - name: rows_inserted
+        type: INTEGER
+      - name: rows_updated
+        type: INTEGER
+      - name: high_water_mark
+        type: INTEGER
+        description: Highest OLTP change_id consumed by this batch
+
+  - name: cdc_warehouse_table_delta
+    description: >
+      Per-table summary of what changed in a given load batch.
+      Supports incremental fact and dimension refreshes.
+    primary_key: delta_id
+    columns:
+      - name: delta_id
+        type: INTEGER
+        primary_key: true
+      - name: batch_id
+        type: INTEGER
+        nullable: false
+        foreign_key: cdc_warehouse_load_batch.batch_id
+      - name: target_table
+        type: VARCHAR(60)
+        nullable: false
+      - name: inserts
+        type: INTEGER
+        default: 0
+      - name: updates
+        type: INTEGER
+        default: 0
+      - name: deletes
+        type: INTEGER
+        default: 0
+
+notes:
+  - OLTP change log can be populated by application code or triggers.
+  - Warehouse load process reads cdc_oltp_high_water_mark, pulls changes,
+    writes a cdc_warehouse_load_batch row, then updates the high-water mark.
+  - Both structures stay in 3NF and use only 1-N relationships.

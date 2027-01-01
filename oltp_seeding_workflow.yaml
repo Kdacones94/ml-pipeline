@@ -1,0 +1,96 @@
+# OLTP Data Seeding Workflow
+# Operational healthcare database (normalized, transactional)
+# Substance-use recovery context
+
+version: "1.0"
+name: oltp_data_seeding
+description: >
+  Seeds the normalized OLTP healthcare database with patients, providers,
+  encounters (including psychiatry / inpatient / outpatient), observations,
+  assessments, medications, life events, and relapse events.
+  Driven by oltp_generation_config.yaml.
+
+parameters:
+  config_file: oltp_generation_config.yaml
+  database: oltp_from_config.db
+  seed: 42
+
+steps:
+  - id: 01_load_config
+    name: Load Generation Configuration
+    description: Read volumes, history lookback, encounter-type weights, observation distributions, and event probabilities from the YAML config.
+    outputs:
+      - resolved generation parameters
+
+  - id: 02_apply_schemas
+    name: Apply OLTP Schemas
+    description: Execute DDL in order — core healthcare schema, supplementary reference tables, dependency tables, computed tables, and study/encounter tables.
+    inputs:
+      - oltp_healthcare_schema.sql
+      - oltp_supplementary_schema.sql
+      - oltp_dependency_tables.sql
+      - oltp_computed_and_process_tables.sql
+      - oltp_study_encounter_tables.sql
+    outputs:
+      - empty OLTP database with all tables and foreign keys
+
+  - id: 03_seed_reference_data
+    name: Seed Reference and Lookup Tables
+    description: Insert controlled vocabularies (recovery status, encounter types, assessment codes, event types, provider roles, service catalog).
+    outputs:
+      - ref_* tables populated
+
+  - id: 04_seed_providers_and_patients
+    name: Seed Providers and Patients
+    description: >
+      Create providers.
+      Create n_patients with age, gender, recovery status, primary substance, and archetype drawn from config distributions.
+    outputs:
+      - providers
+      - patients
+
+  - id: 05_seed_encounters_and_observations
+    name: Seed Encounters and Observations
+    description: >
+      For each patient generate encounters_per_patient encounters spread backward across lookback_days.
+      Assign encounter type from the configured weights (includes Outpatient, Psychiatry Outpatient/Inpatient, Inpatient Admission/Consult, Urgent Care).
+      Record observations_per_encounter vitals using the configured normal distributions.
+    outputs:
+      - encounters
+      - observations
+
+  - id: 06_seed_assessments_and_events
+    name: Seed Assessments, Medications, Life Events, and Relapses
+    description: >
+      With configured probabilities, add recovery-related assessments (BARC-10, PHQ-9, GAD-7, MIRC),
+      MAT medications, life events, and relapse events.
+    outputs:
+      - assessments
+      - medications
+      - life_events
+      - relapse_events
+
+  - id: 07_optional_study_and_workflow
+    name: Optional Study and Workflow Seed
+    description: Create a sample study, enroll a subset of patients, and add a basic workflow definition and instance.
+    outputs:
+      - studies
+      - study_subjects
+      - study_visits
+      - workflow_definitions
+      - workflow_instances
+
+  - id: 08_validate
+    name: Validate OLTP Seed
+    description: Check row counts against expected volumes and confirm foreign-key integrity.
+    checks:
+      - patient count equals n_patients
+      - encounter count approximately n_patients * encounters_per_patient
+      - no orphaned foreign keys
+
+outputs:
+  database: oltp_from_config.db
+  notes:
+    - All randomness is controlled by oltp_generation_config.yaml.
+    - Encounter-type mix includes psychiatry and inpatient/outpatient settings.
+    - History length is governed by history.lookback_days.

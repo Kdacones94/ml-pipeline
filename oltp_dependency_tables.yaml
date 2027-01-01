@@ -1,0 +1,113 @@
+# Dependency-Tracing Tables
+# Strictly 1-N — each dependency row belongs to exactly one parent component
+# Used to record ordered or required relationships between workflows, services,
+# assessments, and other OLTP components without many-to-many junctions.
+
+version: "1.0"
+description: >
+  Child tables that trace dependencies between healthcare system components.
+  Every foreign key points from child to a single parent; no junction tables.
+
+tables:
+  - name: workflow_step_dependencies
+    description: >
+      Records that one workflow step depends on another step
+      (or on a service) within the same workflow.
+      1-N from workflow_steps (the dependent step).
+    primary_key: dependency_id
+    columns:
+      - name: dependency_id
+        type: INTEGER
+        primary_key: true
+      - name: step_id
+        type: INTEGER
+        nullable: false
+        foreign_key: workflow_steps.step_id
+        description: The step that has the dependency
+      - name: depends_on_step_id
+        type: INTEGER
+        foreign_key: workflow_steps.step_id
+        description: Prior step that must be completed first (nullable)
+      - name: depends_on_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+        description: Service that must be delivered before this step (nullable)
+      - name: dependency_type
+        type: VARCHAR(30)
+        examples: ["PRECEDES", "REQUIRES_SERVICE", "BLOCKS"]
+      - name: sequence_order
+        type: INTEGER
+
+  - name: assessment_dependencies
+    description: >
+      Records that an assessment instrument depends on a prior encounter type
+      or service. 1-N from ref_assessment_code.
+    primary_key: assessment_dependency_id
+    columns:
+      - name: assessment_dependency_id
+        type: INTEGER
+        primary_key: true
+      - name: assessment_code
+        type: VARCHAR(30)
+        nullable: false
+        foreign_key: ref_assessment_code.assessment_code
+      - name: required_encounter_type
+        type: VARCHAR(40)
+        foreign_key: ref_encounter_type.encounter_type_code
+      - name: required_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+      - name: notes
+        type: TEXT
+
+  - name: service_dependencies
+    description: >
+      Records that one service depends on another service or on a specific
+      provider role. 1-N from service_catalog (the dependent service).
+    primary_key: service_dependency_id
+    columns:
+      - name: service_dependency_id
+        type: INTEGER
+        primary_key: true
+      - name: service_code
+        type: VARCHAR(40)
+        nullable: false
+        foreign_key: service_catalog.service_code
+      - name: depends_on_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+      - name: required_provider_role
+        type: VARCHAR(40)
+        foreign_key: ref_provider_role.role_code
+      - name: dependency_type
+        type: VARCHAR(30)
+        examples: ["REQUIRES", "FOLLOWS", "CONTRAINDICATED_WITH"]
+
+  - name: care_plan_goal_dependencies
+    description: >
+      Links a care-plan goal to a required service or assessment.
+      1-N from care_plans.
+    primary_key: goal_dependency_id
+    columns:
+      - name: goal_dependency_id
+        type: INTEGER
+        primary_key: true
+      - name: care_plan_id
+        type: INTEGER
+        nullable: false
+        foreign_key: care_plans.care_plan_id
+      - name: required_service_code
+        type: VARCHAR(40)
+        foreign_key: service_catalog.service_code
+      - name: required_assessment_code
+        type: VARCHAR(30)
+        foreign_key: ref_assessment_code.assessment_code
+      - name: target_date
+        type: DATE
+      - name: status
+        type: VARCHAR(20)
+
+# All of the above are ordinary child tables.
+# Each row has exactly one parent foreign key that defines the 1-N relationship.
+# Optional secondary foreign keys point to the thing being depended upon;
+# they do not create a second parent ownership.

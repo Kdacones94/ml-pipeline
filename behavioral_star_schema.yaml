@@ -1,0 +1,369 @@
+# Longitudinal Clinical Star Schema
+# Stochastic Behavioral Burnout Modeling Pipeline
+# Version: 2.0
+# Description: Dimensions, facts, and behavioral flow tables for 1,000 users × 90-day longitudinal trajectories.
+
+version: "2.0"
+seed: 42
+description: >
+  Clinical-grade star schema for longitudinal behavioral modeling.
+  Replaces legacy hub-and-spoke snapshots with 1:N temporal depth,
+  secular metrics, and stochastic emergent outcomes.
+
+tables:
+  # ==========================================================================
+  # DIMENSION TABLES
+  # ==========================================================================
+  - name: dim_behavioral_archetypes
+    description: Standardized cohort profiles categorizing latent baseline trait combinations.
+    primary_key: archetype_id
+    columns:
+      - name: archetype_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: archetype_name
+        type: VARCHAR(50)
+        unique: true
+        nullable: false
+        examples:
+          - "High-Drive / Low-Flexibility"
+          - "High-Drive / High-Flexibility"
+          - "Low-Drive / High-Flexibility"
+          - "Balanced Adaptability"
+          - "High-Stress / Reactive"
+          - "Low-Resilience / Vulnerable"
+          - "Moderate-Drive / Stable"
+          - "Overcommitter / High-Risk"
+          - "Rigid / Task-Focused"
+          - "Fluid / Low-Discipline"
+      - name: baseline_drive
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: baseline_flexibility
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: description
+        type: TEXT
+        nullable: true
+
+  - name: dim_users
+    description: Master patient dimension capturing demographic baselines and latent psychological capacity.
+    primary_key: user_id
+    columns:
+      - name: user_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: age
+        type: INTEGER
+        nullable: false
+        constraints: { min: 18, max: 85 }
+      - name: gender
+        type: VARCHAR(20)
+        nullable: false
+        examples: ["Male", "Female", "Non-binary"]
+      - name: baseline_discipline
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: baseline_flexibility
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: mindfulness_routine
+        type: BOOLEAN
+        nullable: false
+        description: Daily grounding routine flag (0/1)
+      - name: archetype_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_behavioral_archetypes.archetype_id
+      - name: created_at
+        type: TIMESTAMP
+        nullable: false
+
+  - name: dim_concept_dictionary
+    description: Master vocabulary mapping local metrics to standardized LOINC/SNOMED terminology and scale bounds.
+    primary_key: concept_id
+    columns:
+      - name: concept_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: concept_code
+        type: VARCHAR(50)
+        unique: true
+        nullable: false
+        examples: ["LOINC:8867-4", "SNOMED:225018002"]
+      - name: secular_metric_name
+        type: VARCHAR(50)
+        nullable: false
+        examples:
+          - stress_level
+          - focus_score
+          - radical_acceptance_score
+          - focused_reflection_time
+          - cognitive_flexibility_index
+      - name: scale_min
+        type: FLOAT
+        nullable: false
+      - name: scale_max
+        type: FLOAT
+        nullable: false
+      - name: clinical_definition
+        type: TEXT
+        nullable: false
+
+  # ==========================================================================
+  # FACT TABLES
+  # ==========================================================================
+  - name: fact_encounters_daily
+    description: Daily transactional log recording operational workplace and screen behavior.
+    primary_key: encounter_id
+    columns:
+      - name: encounter_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: encounter_date
+        type: DATE
+        nullable: false
+      - name: work_hours
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 16.0 }
+      - name: screen_time
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 18.0 }
+      - name: overtime_hours
+        type: FLOAT
+        nullable: true
+        constraints: { min: 0.0, max: 8.0 }
+
+  - name: fact_observations_mental
+    description: High-frequency daily mental state observations generated via continuous random walks.
+    primary_key: observation_id
+    columns:
+      - name: observation_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        unique: true
+        foreign_key: fact_encounters_daily.encounter_id
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: stress_level
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: focus_score
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: radical_acceptance_score
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: focused_reflection_time
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 120.0 }
+      - name: cognitive_flexibility_index
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 100.0 }
+      - name: recovery_balance
+        type: FLOAT
+        nullable: false
+        description: "B_t = 100 - |focus_score - radical_acceptance_score|"
+        constraints: { min: 0.0, max: 100.0 }
+
+  - name: fact_state_transitions
+    description: Sparse Markov flow table capturing transitions between clinical severity states. previous_state must not equal new_state.
+    primary_key: transition_id
+    columns:
+      - name: transition_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: fact_encounters_daily.encounter_id
+      - name: previous_state
+        type: VARCHAR(20)
+        nullable: false
+        examples: ["REMISSION", "AT_RISK", "RELAPSE_RISK"]
+      - name: new_state
+        type: VARCHAR(20)
+        nullable: false
+        examples: ["REMISSION", "AT_RISK", "RELAPSE_RISK"]
+      - name: days_in_previous_state
+        type: INTEGER
+        nullable: false
+        constraints: { min: 1, max: 90 }
+      - name: recorded_at
+        type: TIMESTAMP
+        nullable: false
+
+  - name: fact_clinical_events
+    description: Log of discrete stochastic events triggered by hazard probabilities (primarily binomial burnout while Critical).
+    primary_key: event_id
+    columns:
+      - name: event_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: fact_encounters_daily.encounter_id
+      - name: event_type
+        type: VARCHAR(50)
+        nullable: false
+        examples: ["RELAPSE", "ACUTE_ANXIETY_SHOCK", "JOB_LOSS", "FINANCIAL_SHOCK"]
+      - name: burnout_flag
+        type: INTEGER
+        nullable: false
+        description: "1 if burnout event, 0 otherwise"
+      - name: hazard_ratio
+        type: FLOAT
+        nullable: false
+        constraints: { min: 0.0, max: 1.0 }
+      - name: recorded_at
+        type: TIMESTAMP
+        nullable: false
+
+  # ==========================================================================
+  # BEHAVIORAL FLOW TABLES (OPTIONAL / EXTENDED)
+  # ==========================================================================
+  - name: flow_item_responses
+    description: Granular item-level survey response log capturing micro-interactions, latency, and skips.
+    primary_key: item_response_id
+    columns:
+      - name: item_response_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: survey_instance_id
+        type: INTEGER
+        nullable: false
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: fact_encounters_daily.encounter_id
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: question_id
+        type: VARCHAR(50)
+        nullable: false
+        examples: ["PHQ9_Q1", "GAD7_Q1"]
+      - name: response_latency_seconds
+        type: INTEGER
+        nullable: false
+      - name: raw_response_value
+        type: VARCHAR(100)
+        nullable: true
+      - name: normalized_response_score
+        type: FLOAT
+        nullable: true
+      - name: is_skipped_flag
+        type: INTEGER
+        nullable: false
+
+  - name: flow_daily_clinical_scores
+    description: Longitudinal daily score ledger capturing calculated clinical assessment scores and deltas.
+    primary_key: daily_score_flow_id
+    columns:
+      - name: daily_score_flow_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: encounter_id
+        type: INTEGER
+        nullable: false
+        foreign_key: fact_encounters_daily.encounter_id
+      - name: questionnaire_code
+        type: VARCHAR(50)
+        nullable: false
+        examples: ["PHQ9", "GAD7", "ADHERENCE_INDEX"]
+      - name: total_raw_score
+        type: FLOAT
+        nullable: false
+      - name: clinical_severity_tier
+        type: VARCHAR(30)
+        nullable: false
+        examples: ["Minimal", "Mild", "Moderate", "Severe"]
+      - name: delta_from_prior_day_score
+        type: FLOAT
+        nullable: false
+      - name: is_complete_assessment_flag
+        type: INTEGER
+        nullable: false
+
+  - name: flow_survey_cdc_audit
+    description: Change-Data-Capture log capturing survey lifecycle state updates.
+    primary_key: cdc_audit_id
+    columns:
+      - name: cdc_audit_id
+        type: INTEGER
+        primary_key: true
+        nullable: false
+      - name: survey_instance_id
+        type: INTEGER
+        nullable: false
+      - name: user_id
+        type: INTEGER
+        nullable: false
+        foreign_key: dim_users.user_id
+      - name: questionnaire_code
+        type: VARCHAR(50)
+        nullable: false
+      - name: cdc_operation_type
+        type: VARCHAR(10)
+        nullable: false
+        examples: ["INSERT", "UPDATE", "DELETE"]
+      - name: completion_status
+        type: VARCHAR(30)
+        nullable: false
+        examples: ["Assigned", "In-Progress", "Completed", "Partially_Completed", "Expired"]
+      - name: actual_completion_dttm
+        type: TIMESTAMP
+        nullable: true
+
+integrity_rules:
+  - primary_key_uniqueness: true
+  - foreign_key_integrity: true
+  - zero_orphaned_records: true
+  - zero_pseudo_transitions: "previous_state != new_state in fact_state_transitions"
+  - scale_bounds_enforced: true
+  - expected_population:
+      users: 1000
+      daily_rows: 90000

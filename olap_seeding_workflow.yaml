@@ -1,0 +1,103 @@
+# OLAP / Warehouse Data Seeding Workflow
+# Analytical star-schema / Clarity-style warehouse
+# Pulls recovery-relevant data from the OLTP source
+
+version: "1.0"
+name: olap_data_seeding
+description: >
+  Extracts recovery-related data from the seeded OLTP database and loads
+  it into the analytical warehouse (dimensions and facts) for longitudinal
+  relapse modeling, recovery-capital analysis, and status-stratified utilization.
+
+parameters:
+  source_database: oltp_from_config.db
+  target_database: warehouse.db
+  extract_directory: warehouse_extract
+
+steps:
+  - id: 01_extract_from_oltp
+    name: Extract Recovery-Relevant Rows from OLTP
+    description: >
+      Query the OLTP database for patients, encounters, assessments,
+      observations, relapse events, and life events.
+      Write intermediate CSVs.
+    inputs:
+      - oltp_from_config.db
+    outputs:
+      - dim_users.csv
+      - fact_encounters.csv
+      - fact_assessments.csv
+      - fact_observations.csv
+      - fact_relapse_events.csv
+      - fact_life_events.csv
+
+  - id: 02_prepare_warehouse_schema
+    name: Prepare Warehouse Schema
+    description: >
+      Create or confirm the analytical schema (star schema or Clarity-style)
+      including dimensions, facts, and any intermediate tables.
+    outputs:
+      - empty warehouse tables ready for load
+
+  - id: 03_load_dimensions
+    name: Load Dimensions
+    description: >
+      Load dim_users (and dim_behavioral_archetypes, dim_date, dim_concept_dictionary as needed)
+      from the extracted patient data.
+      Apply any required surrogate keys or SCD handling.
+    inputs:
+      - dim_users.csv
+    outputs:
+      - dim_users
+      - supporting dimensions
+
+  - id: 04_load_facts
+    name: Load Fact Tables
+    description: >
+      Load fact tables from the extracts:
+      - fact_encounters_daily (or equivalent)
+      - fact_observations_mental
+      - fact_clinical_events (relapses and life events)
+      Resolve foreign keys to dimension surrogate keys.
+    inputs:
+      - fact_encounters.csv
+      - fact_assessments.csv
+      - fact_observations.csv
+      - fact_relapse_events.csv
+    outputs:
+      - fact_encounters_daily
+      - fact_observations_mental
+      - fact_clinical_events
+
+  - id: 05_derive_analytical_objects
+    name: Derive Analytical Objects
+    description: >
+      Compute warehouse-side objects that depend on the loaded facts:
+      - recovery_balance (if not already present)
+      - state assignment (REMISSION / AT_RISK / RELAPSE_RISK)
+      - sparse state transitions with days_in_previous_state
+      - status-stratified utilization aggregates
+      - Resilience Delta for life events
+    outputs:
+      - fact_state_transitions
+      - derived balance and state columns
+      - optional summary or aggregate tables
+
+  - id: 06_validate_warehouse
+    name: Validate Warehouse Load
+    description: >
+      Reconcile row counts between OLTP extracts and warehouse facts.
+      Confirm referential integrity and that status-based encounter patterns
+      are preserved for downstream analysis.
+    checks:
+      - fact row counts match extract counts
+      - no orphaned foreign keys
+      - encounter-type distribution by recovery status is present and queryable
+
+outputs:
+  database: warehouse.db
+  extract_directory: warehouse_extract
+  notes:
+    - Status-conditioned encounter patterns created in the OLTP become analyzable here.
+    - Recovery capital, relapse events, and life events are first-class facts.
+    - The warehouse remains the layer for Markov transitions, survival analysis, and stratified rates.

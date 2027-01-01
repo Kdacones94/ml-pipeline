@@ -1,0 +1,117 @@
+# Study, Subject, Visit, and Assessment Tables
+# The four core types for capturing studies and encounters
+# Strictly 1-N relationships, 3NF
+
+version: "1.0"
+description: >
+  Study definition, subject enrollment, visit/encounter, and assessment
+  tables. Forms a clean 1-N hierarchy suitable for both operational
+  use and warehouse extraction.
+
+tables:
+  # 1. Study / Protocol
+  - name: studies
+    description: Research study or care protocol definition.
+    primary_key: study_id
+    columns:
+      - name: study_id
+        type: INTEGER
+        primary_key: true
+      - name: study_code
+        type: VARCHAR(40)
+        unique: true
+        nullable: false
+      - name: study_name
+        type: VARCHAR(150)
+        nullable: false
+      - name: description
+        type: TEXT
+      - name: start_date
+        type: DATE
+      - name: end_date
+        type: DATE
+      - name: status
+        type: VARCHAR(20)
+        examples: ["Active", "Closed", "Suspended"]
+
+  # 2. Subject / Enrollment
+  - name: study_subjects
+    description: Patient enrollment in a study (1-N from studies and from patients).
+    primary_key: subject_id
+    columns:
+      - name: subject_id
+        type: INTEGER
+        primary_key: true
+      - name: study_id
+        type: INTEGER
+        nullable: false
+        foreign_key: studies.study_id
+      - name: patient_id
+        type: INTEGER
+        nullable: false
+        foreign_key: patients.patient_id
+      - name: enrollment_date
+        type: DATE
+        nullable: false
+      - name: withdrawal_date
+        type: DATE
+      - name: subject_status
+        type: VARCHAR(20)
+        examples: ["Enrolled", "Active", "Completed", "Withdrawn"]
+
+  # 3. Visit / Encounter (study-specific)
+  - name: study_visits
+    description: Planned or actual visit within a study for a subject (1-N from study_subjects).
+    primary_key: visit_id
+    columns:
+      - name: visit_id
+        type: INTEGER
+        primary_key: true
+      - name: subject_id
+        type: INTEGER
+        nullable: false
+        foreign_key: study_subjects.subject_id
+      - name: encounter_id
+        type: INTEGER
+        foreign_key: encounters.encounter_id
+        description: Optional link to the operational encounter
+      - name: visit_code
+        type: VARCHAR(40)
+        description: e.g., Baseline, Week 4, Month 3
+      - name: scheduled_date
+        type: DATE
+      - name: actual_date
+        type: DATE
+      - name: visit_status
+        type: VARCHAR(20)
+        examples: ["Scheduled", "Completed", "Missed", "Cancelled"]
+
+  # 4. Assessment / Observation collected at the visit
+  - name: study_assessments
+    description: Assessment or observation collected during a study visit (1-N from study_visits).
+    primary_key: study_assessment_id
+    columns:
+      - name: study_assessment_id
+        type: INTEGER
+        primary_key: true
+      - name: visit_id
+        type: INTEGER
+        nullable: false
+        foreign_key: study_visits.visit_id
+      - name: assessment_code
+        type: VARCHAR(30)
+        foreign_key: ref_assessment_code.assessment_code
+      - name: administered_at
+        type: TIMESTAMP
+      - name: total_score
+        type: FLOAT
+      - name: notes
+        type: TEXT
+
+# Hierarchy (all 1-N):
+# studies
+#   └── study_subjects
+#         └── study_visits
+#               └── study_assessments
+#
+# study_visits may optionally reference the operational encounters table.
